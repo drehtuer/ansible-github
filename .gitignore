@@ -3,3 +3,6 @@
 /vault/*
 !/vault/.gitkeep
 __pycache__/
+
+# Plaintext token, before it goes into a vault file
+/token

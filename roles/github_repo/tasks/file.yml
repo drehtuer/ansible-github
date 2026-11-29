@@ -1,0 +1,148 @@
+# Keeps one file on the default branch at the desired content, or removes it.
+# Inputs: file_what (short name, also used for the PR branch), file_path,
+#         file_present (bool), file_content (when present), file_message.
+#
+# Commits straight to the default branch, unless its ruleset requires pull
+# requests: then the change goes to the branch <github_file_branch_prefix><file_what>
+# (reset to the default branch on every write) and a pull request is opened.
+# An open pull request that already has the desired content is left alone.
+- name: "{{ repo_name }} | {{ file_what }} | Read file"
+  ansible.builtin.uri:
+    url: "{{ _url }}/contents/{{ file_path }}?ref={{ _s.default_branch | urlencode }}"
+    headers: "{{ github_headers }}"
+    status_code: [200, 404]
+  register: _file
+  check_mode: false
+
+- name: "{{ repo_name }} | {{ file_what }} | Compare"
+  ansible.builtin.set_fact:
+    _file_ok: >-
+      {{ (_file.status == 200 and (_file.json.content | b64decode) == file_content)
+         if file_present else _file.status == 404 }}
+    _file_via_pr: >-
+      {{ _s.rulesets_available and _s.branch_protection.enabled
+         and _s.branch_protection.require_pull_request }}
+    _file_branch: "{{ github_file_branch_prefix }}{{ file_what }}"
+    _file_change: >-
+      {{ ('update' if _file.status == 200 else 'create') if file_present else 'remove' }}
+      {{ file_path }}
+
+# Classic tokens list their scopes in X-OAuth-Scopes (fine-grained ones don't;
+# they need "Workflows: write").
+- name: "{{ repo_name }} | {{ file_what }} | Check the token can write workflows"
+  ansible.builtin.assert:
+    that: "'workflow' in (_file.x_oauth_scopes | default('workflow')).replace(' ', '').split(',')"
+    fail_msg: >-
+      The GitHub token lacks the `workflow` scope, which GitHub requires for
+      writing {{ file_path }}. Run: gh auth refresh -s workflow
+    quiet: true
+  when: not _file_ok and not ansible_check_mode and file_path.startswith('.github/workflows/')
+
+# --- Unprotected default branch: commit directly ----------------------------
+- name: "{{ repo_name }} | {{ file_what }} | Commit"
+  ansible.builtin.include_tasks: write.yml
+  when: not _file_ok and not _file_via_pr
+  vars:
+    write_what: "{{ file_what }}"
+    write_changes: ["{{ _file_change }}"]
+    write_method: "{{ file_present | ternary('PUT', 'DELETE') }}"
+    write_url: "{{ _url }}/contents/{{ file_path }}"
+    write_body: >-
+      {{ {'message': file_message, 'branch': _s.default_branch}
+         | combine({'content': file_content | b64encode} if file_present else {})
+         | combine({'sha': _file.json.sha} if _file.status == 200 else {}) }}
+
+# --- Protected default branch: pull request ---------------------------------
+- name: "{{ repo_name }} | {{ file_what }} | Pull request"
+  when: not _file_ok and _file_via_pr
+  block:
+    - name: "{{ repo_name }} | {{ file_what }} | Find open pull request"
+      ansible.builtin.uri:
+        url: "{{ _url }}/pulls?state=open&head={{ (github_owner ~ ':' ~ _file_branch) | urlencode }}"
+        headers: "{{ github_headers }}"
+      register: _file_pr
+      check_mode: false
+
+    - name: "{{ repo_name }} | {{ file_what }} | Read file on the pull request branch"
+      ansible.builtin.uri:
+        url: "{{ _url }}/contents/{{ file_path }}?ref={{ _file_branch | urlencode }}"
+        headers: "{{ github_headers }}"
+        status_code: [200, 404]
+      register: _file_on_branch
+      check_mode: false
+      when: _file_pr.json | length > 0
+
+    - name: "{{ repo_name }} | {{ file_what }} | Pull request is up to date"
+      ansible.builtin.set_fact:
+        _file_pr_ok: >-
+          {{ _file_pr.json | length > 0 and (
+               (_file_on_branch.status == 200 and (_file_on_branch.json.content | b64decode) == file_content)
+               if file_present else _file_on_branch.status == 404) }}
+
+    - name: "{{ repo_name }} | {{ file_what }} | Record"
+      ansible.builtin.set_fact:
+        _changes: >-
+          {{ _changes + [file_what ~ ': ' ~ _file_change
+             ~ (' (waiting for ' ~ _file_pr.json[0].html_url ~ ')' if _file_pr_ok else ' via pull request')] }}
+
+    - name: "{{ repo_name }} | {{ file_what }} | Write"
+      when: not _file_pr_ok and not ansible_check_mode
+      block:
+        - name: "{{ repo_name }} | {{ file_what }} | Read default branch"
+          ansible.builtin.uri:
+            url: "{{ _url }}/git/ref/heads/{{ _s.default_branch }}"
+            headers: "{{ github_headers }}"
+          register: _file_base
+
+        - name: "{{ repo_name }} | {{ file_what }} | Read pull request branch"
+          ansible.builtin.uri:
+            url: "{{ _url }}/git/ref/heads/{{ _file_branch }}"
+            headers: "{{ github_headers }}"
+            status_code: [200, 404]
+          register: _file_head
+
+        # The branch is owned by the playbook: it always starts from the
+        # current default branch, so commits pushed to it by hand are dropped.
+        - name: "{{ repo_name }} | {{ file_what }} | Reset pull request branch"
+          ansible.builtin.uri:
+            url: >-
+              {{ _url }}/git/refs{{ '/heads/' ~ _file_branch if _file_head.status == 200 else '' }}
+            method: "{{ (_file_head.status == 200) | ternary('PATCH', 'POST') }}"
+            headers: "{{ github_headers }}"
+            body_format: json
+            body: >-
+              {{ {'sha': _file_base.json.object.sha, 'force': true} if _file_head.status == 200
+                 else {'sha': _file_base.json.object.sha, 'ref': 'refs/heads/' ~ _file_branch} }}
+            status_code: [200, 201]
+          changed_when: true
+
+        - name: "{{ repo_name }} | {{ file_what }} | Commit to pull request branch"
+          ansible.builtin.uri:
+            url: "{{ _url }}/contents/{{ file_path }}"
+            method: "{{ file_present | ternary('PUT', 'DELETE') }}"
+            headers: "{{ github_headers }}"
+            body_format: json
+            body: >-
+              {{ {'message': file_message, 'branch': _file_branch}
+                 | combine({'content': file_content | b64encode} if file_present else {})
+                 | combine({'sha': _file.json.sha} if _file.status == 200 else {}) }}
+            status_code: [200, 201]
+          changed_when: true
+
+        - name: "{{ repo_name }} | {{ file_what }} | Open pull request"
+          ansible.builtin.uri:
+            url: "{{ _url }}/pulls"
+            method: POST
+            headers: "{{ github_headers }}"
+            body_format: json
+            body:
+              title: "{{ file_message }}"
+              head: "{{ _file_branch }}"
+              base: "{{ _s.default_branch }}"
+              body: >-
+                Opened by [ansible-github](https://github.com/{{ github_owner }}/ansible-github)
+                ({{ file_what }}). Merge it to apply the change. Until then,
+                every playbook run reports it as a difference.
+            status_code: [201]
+          changed_when: true
+          when: _file_pr.json | length == 0

@@ -12,7 +12,9 @@ differences.
 | `group_vars/all/standard.yml` | **The standard configuration.** Every default and every available setting lives here. |
 | `group_vars/all/repos.yml` | **The list of public repositories** and the **profiles**. One entry per repo, with only the settings that differ from the standard. |
 | `group_vars/all/vault.yml` | The private repositories. **Encrypted** with `ansible-vault`, so their names stay private. |
-| `roles/github_repo/tasks/` | What a "standard repo" is made of: settings, topics, Dependabot, immutable releases, Pages, rulesets. |
+| `group_vars/all/vault_claude.yml` | The Claude Code OAuth token for the Claude review. **Encrypted.** |
+| `roles/github_repo/tasks/` | What a "standard repo" is made of: settings, topics, Dependabot, immutable releases, Pages, rulesets, Claude review. |
+| `roles/github_repo/templates/` | Files the playbook keeps in repos (the Claude review workflow). |
 | `roles/github_profile_readme/` | Writes the repository table (badges for latest release, open issues, PRs, build status) into the profile README (`<owner>/<owner>`). |
 | `filter_plugins/github.py` | Merging and validating settings, comparing them with GitHub. |
 | `github.yml` | The playbook. |
@@ -20,7 +22,9 @@ differences.
 ## Usage
 
 Needs Ansible (core 2.16+) and a GitHub token with the `repo` scope, taken
-from `GITHUB_TOKEN` or else from `gh auth token`.
+from `GITHUB_TOKEN` or else from `gh auth token`. Repos with Claude review
+also need the `workflow` scope (`gh auth refresh -s workflow`) and the `gh`
+CLI.
 
 ```sh
 ansible-playbook github.yml --check    # show differences, change nothing
@@ -101,6 +105,63 @@ stays empty until the repo has a workflow that deploys it
 branch-based site, `pages: false` to remove it, `pages: null` to leave it
 unmanaged. Private repos are never given a site.
 
+## Automated Claude review
+
+Repos with the `claude-review` profile get an automated review by Claude
+([claude-code-action](https://github.com/anthropics/claude-code-action) with the
+`code-review` plugin) on every pull request, posted as inline comments:
+
+```yaml
+github_repos:
+  ShotgunApp:
+    profiles: [homepage, codeql, claude-review]
+```
+
+The playbook keeps two things in each such repo:
+
+- **`.github/workflows/claude-review.yml`**, rendered from
+  `roles/github_repo/templates/claude-review.yml.j2`. Where the default branch
+  ruleset requires pull requests, the playbook can't push to it, so it commits
+  to the branch `ansible-github/claude-review` and opens a pull request. Merge it
+  to finish. Until then, every run lists it as a difference. Unprotected default
+  branches get a direct commit.
+- **The Actions secret `CLAUDE_CODE_OAUTH_TOKEN`**, set from
+  `github_claude_code_oauth_token` (in `group_vars/all/vault_claude.yml`) when it
+  is missing. Reviews are billed to the Claude subscription of whoever created
+  the token, and they count toward its usage limits.
+
+The token comes from `claude setup-token` and is valid for a year. `--check`
+reports secrets older than 330 days (`github_claude_token_warn_days`). GitHub
+never returns secret values, so an existing secret can't be compared. To renew:
+
+```sh
+claude setup-token                                   # prints a new token
+ansible-vault edit group_vars/all/vault_claude.yml  # replace the token
+ansible-playbook github.yml --tags repos -e github_rotate_secrets=true
+```
+
+Options: `claude_review: {branches: [main, "release/**"], model: ...}`.
+`branches` are the pull request *target* branches (default: the default
+branch). The workflow file only lives on the default branch, so another target
+branch must contain it too. `claude_review: false` removes the workflow file
+(the secret is kept).
+
+The profile also sets `fork_pr_approval: all_external_contributors`: workflows
+from fork pull requests only run after you approve them. Fork PRs never get the
+token anyway, because GitHub withholds secrets from them. Write access is what
+matters: anyone who can push a branch can change the workflow in their PR and
+read the secret. Other values: `first_time_contributors` (GitHub's default),
+`first_time_contributors_new_to_github`, or `null` to leave it unmanaged. Public
+repos only.
+
+The review uses the workflow's `GITHUB_TOKEN`, so comments come from
+`github-actions[bot]` and the Claude GitHub App is not needed. It is skipped for
+drafts, for fork PRs (they get no secrets) and for bot PRs (Renovate,
+Dependabot). A new push cancels the review still running for the previous
+one. Don't let Renovate update the
+action versions in the generated file, because the next run reverts them.
+Update them in the template instead.
+
 ## Profile README
 
 `roles/github_profile_readme` lists every public repo from `repos.yml` in the
@@ -129,5 +190,5 @@ to `main`.
   are left alone. `enabled: false` deletes the managed ruleset.
 - **"Auto-close issues with merged linked pull requests"** has no API (neither
   REST nor GraphQL). Set it by hand in each repo's settings.
-- **Encrypt `vault.yml` before committing it.** The playbook refuses to run
-  while it is unencrypted.
+- **Encrypt `vault.yml` and `vault_*.yml` before committing them.** The playbook
+  refuses to run while one of them is unencrypted.

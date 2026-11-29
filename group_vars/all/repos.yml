@@ -28,44 +28,52 @@ github_profiles:
                 alerts_threshold: errors
                 security_alerts_threshold: high_or_higher
 
+  # Every pull request gets an automated review by Claude. Workflows from
+  # forks only run after a maintainer approves them.
+  claude-review:
+    claude_review: {}
+    fork_pr_approval: all_external_contributors
+
 # --- Repositories -----------------------------------------------------------
 github_repos:
   # Profile README shown on https://github.com/drehtuer. Its badge table is
   # written by automation, so commits go straight to main without a PR.
   drehtuer:
+    profiles: [claude-review]
     description: Profile README
     branch_protection: {enabled: false}
 
   ansible-github:
+    profiles: [claude-review]
     description: GitHub configuration via Ansible
     topics: [ansible, github, ai-coding]
 
   # Android apps
 
   ShotgunApp:
-    profiles: [homepage, codeql]
+    profiles: [homepage, codeql, claude-review]
     description: Android app to pick a starting player, teams, or player order
     topics: [android, boardgame, choices, ai-coding]
     branch_protection:
       required_status_checks: [Build, Unit tests, Static analysis]
 
   dInfinityApp:
-    profiles: [homepage]
+    profiles: [homepage, claude-review]
     description: A dice roller for Android
     topics: [boardgame, dice, dice-roller, tabletop, android, ai-coding, 3d-rendering, physics-simulation]
 
   NextGalleryApp:
-    profiles: [homepage]
+    profiles: [homepage, claude-review]
     description: Gallery app for Android
     topics: [ai-coding, android, gallery-viewer, nextcloud, osm]
 
   NextAlarmApp:
-    profiles: [homepage]
+    profiles: [homepage, claude-review]
     description: An alarm clock for Android that takes alarms from calendar entries
     topics: [ai-coding, alarm-clock, android, calendar]
 
   podsiloApp:
-    profiles: [homepage, codeql]
+    profiles: [homepage, codeql, claude-review]
     description: Podcast catcher app for Android that uses Nextcloud's gPodder backend.
     homepage: https://drehtuer.github.io/podsilo/
     topics: [android, nextcloud, podcast, podcast-client, ai-coding]
@@ -73,12 +81,12 @@ github_repos:
   # Infrastructure
 
   ansible-drehtuer:
-    profiles: [homepage]
+    profiles: [homepage, claude-review]
     description: Ansible configuration for the domains drehtuer.de and drehtuer.net
     topics: [ansible, server, setup, ai-coding]
 
   ansible-workstation:
-    profiles: [homepage]
+    profiles: [homepage, claude-review]
     description: Ansible provisioning for a personal WSL workstation (Ubuntu 24.04 / 26.04).
     topics: [ansible, dotfiles, setup, ai-coding]
 
@@ -96,13 +104,14 @@ github_repos:
   # Projects
 
   AutomaticRecordDigitalizer:
-    profiles: [homepage]
+    profiles: [homepage, claude-review]
     description: A contraption to automatically and unsupervised record vinyl records DIY with AI
     topics: [automation, contraption, recording, vinyl]
     branch_protection:
       require_extra_approval_for_unattributed_changes: false
 
-  GardenWateringSystem: {}
+  GardenWateringSystem:
+    profiles: [claude-review]
 
   agile:
     description: Collection of agile games

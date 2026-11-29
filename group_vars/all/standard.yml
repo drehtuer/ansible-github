@@ -59,6 +59,24 @@ github_repo_standard:
   #   null  = not managed
   pages: {}
 
+  # Automated pull request review by Claude (anthropics/claude-code-action):
+  # the workflow .github/workflows/claude-review.yml plus the Actions secret
+  # CLAUDE_CODE_OAUTH_TOKEN (from github_claude_code_oauth_token in
+  # vault_claude.yml, set only if missing).
+  #   null  = not managed
+  #   {}    = review PRs into the default branch
+  #   {branches: [main, "release/**"], model: claude-sonnet-5-5}
+  #   false = make sure the workflow file is gone (the secret is kept)
+  # Opt in with the claude-review profile (repos.yml).
+  claude_review: null
+
+  # "Approval for running fork pull request workflows from contributors".
+  # Public repos only; ignored for private ones.
+  #   null = not managed
+  #   first_time_contributors_new_to_github | first_time_contributors
+  #   | all_external_contributors (nothing from a fork runs without approval)
+  fork_pr_approval: null
+
   # Rulesets need a public repo on GitHub Free. null = auto (public only).
   rulesets_available: null
 

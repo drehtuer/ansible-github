@@ -1,4 +1,5 @@
 # Configure all GitHub repositories in group_vars/all/repos.yml (+ vault.yml).
+# Tokens are in group_vars/all/vault_*.yml.
 #
 #   ansible-playbook github.yml --check     # report differences, change nothing
 #   ansible-playbook github.yml             # apply
@@ -16,29 +17,35 @@
 
   pre_tasks:
     # Every pre_task is tagged `always` so `--tags readme` / `--tags repos` work.
-    - name: Look for the private repository list
-      ansible.builtin.stat:
-        path: "{{ playbook_dir }}/group_vars/all/vault.yml"
-      register: _vault_stat
+    # vault.yml (private repositories) and vault_*.yml (tokens).
+    - name: Look for vault files
+      ansible.builtin.find:
+        paths: "{{ playbook_dir }}/group_vars/all"
+        patterns: ["vault.yml", "vault_*.yml"]
+      register: _vault_files
       check_mode: false
       tags: always
 
-    - name: Read the private repository list as stored on disk
+    - name: Read the vault files as stored on disk
       ansible.builtin.slurp:
-        src: "{{ playbook_dir }}/group_vars/all/vault.yml"
+        src: "{{ item.path }}"
+      loop: "{{ _vault_files.files }}"
+      loop_control:
+        label: "{{ item.path | basename }}"
       register: _vault_raw
-      when: _vault_stat.stat.exists
       check_mode: false
       tags: always
 
-    - name: Make sure the private repository list is encrypted
+    - name: Make sure the vault files are encrypted
       ansible.builtin.assert:
-        that: (_vault_raw.content | b64decode).startswith('$ANSIBLE_VAULT')
+        that: (item.content | b64decode).startswith('$ANSIBLE_VAULT')
         fail_msg: >-
-          group_vars/all/vault.yml is not encrypted. This repository is public,
-          so encrypt it first: ansible-vault encrypt group_vars/all/vault.yml
+          {{ item.source | basename }} is not encrypted. This repository is public,
+          so encrypt it first: ansible-vault encrypt {{ item.source | relpath(playbook_dir) }}
         quiet: true
-      when: _vault_stat.stat.exists
+      loop: "{{ _vault_raw.results }}"
+      loop_control:
+        label: "{{ item.source | basename }}"
       tags: always
 
     - name: Get a GitHub token (GITHUB_TOKEN, else `gh auth token`)
