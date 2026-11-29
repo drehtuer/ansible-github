@@ -4,8 +4,9 @@
 # listed profiles in order, then its own settings. To create a repository, add
 # an entry and run the playbook.
 #
-# Archived repositories (AdventOfCode2022/2025, feeddl, podcast_catcher,
-# SubSurfaceScatter) are not listed and therefore left alone.
+# Archived repositories (AdventOfCode2022/2025, agile, docker, dotfiles, feeddl,
+# JiraHelper, podcast_catcher, SubSurfaceScatter) are not listed and therefore
+# left alone.
 
 github_owner: drehtuer
 
@@ -90,14 +91,6 @@ github_repos:
     description: Ansible provisioning for a personal WSL workstation (Ubuntu 24.04 / 26.04).
     topics: [ansible, dotfiles, setup, ai-coding]
 
-  dotfiles:
-    description: Dotfiles for drehtuer
-
-  docker:
-    default_branch: master
-
-  fluentbit: {}
-
   antora:
     profiles: [homepage]
 
@@ -112,9 +105,3 @@ github_repos:
 
   GardenWateringSystem:
     profiles: [claude-review]
-
-  agile:
-    description: Collection of agile games
-
-  JiraHelper:
-    description: Make day2day life with Jira easier
