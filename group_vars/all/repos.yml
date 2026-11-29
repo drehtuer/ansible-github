@@ -79,6 +79,13 @@ github_repos:
     homepage: https://drehtuer.github.io/podsilo/
     topics: [android, nextcloud, podcast, podcast-client, ai-coding]
 
+  # Web apps
+
+  NextLetter:
+    profiles: [claude-review]
+    description: Write DIN 5008 letters in AsciiDoc and print them as PDF, right in the browser
+    topics: [asciidoc, din-5008, letter, pdf, nextcloud, ai-coding]
+
   # Infrastructure
 
   # Build containers shared by the devcontainers and the CI of the other
