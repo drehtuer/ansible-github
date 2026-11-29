@@ -9,11 +9,11 @@
     headers: "{{ github_headers }}"
   register: _rs_current
   check_mode: false
-  when: _rs_id | int > 0 and _rs_want
+  when: _rs_id | int > 0 and _rs_want is not none
 
 - name: "{{ repo_name }} | {{ _kind }} | Write ruleset"
   ansible.builtin.include_tasks: write.yml
-  when: _rs_write
+  when: _rs_write is not none
   vars:
     _rs_changes: >-
       {{ _rs_want | github_ruleset_diff(_rs_current.json)

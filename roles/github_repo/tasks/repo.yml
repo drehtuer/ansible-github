@@ -31,7 +31,7 @@
 
 - name: "{{ repo_name }} | Unarchive repository"
   ansible.builtin.include_tasks: write.yml
-  when: _current and _current.archived and not _s.archived
+  when: _current is not none and _current.archived and not _s.archived
   vars:
     write_what: archived
     write_changes: ["true -> false"]
@@ -41,12 +41,12 @@
 
 - name: "{{ repo_name }} | Settings"
   ansible.builtin.include_tasks: settings.yml
-  when: _current and not _s.archived
+  when: _current is not none and not _s.archived
 
 # Last: GitHub rejects changes to archived repos.
 - name: "{{ repo_name }} | Archive repository"
   ansible.builtin.include_tasks: write.yml
-  when: _current and _s.archived and not _current.archived
+  when: _current is not none and _s.archived and not _current.archived
   vars:
     write_what: archived
     write_changes: ["false -> true"]

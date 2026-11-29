@@ -15,7 +15,7 @@
 
 - name: "{{ repo_name }} | Update topics"
   ansible.builtin.include_tasks: write.yml
-  when: _diff.topics
+  when: _diff.topics is not none
   vars:
     write_what: topics
     write_changes: ["{{ _diff.topics.change }}"]
@@ -133,7 +133,7 @@
 
     - name: "{{ repo_name }} | Update Pages"
       ansible.builtin.include_tasks: write.yml
-      when: _pages_diff
+      when: _pages_diff is not none
       vars:
         _pages_diff: "{{ _s | github_pages_diff(_pages.json if _pages.status == 200 else none) }}"
         write_what: pages
