@@ -1,12 +1,14 @@
 # The toolchain: ansible-core, pinned in uv.lock and installed into .venv
 # by `uv sync`. The playbook only needs ansible.builtin, so no collections.
+# 2.22 needs Python 3.13+; .python-version picks 3.14, the system Python of
+# Ubuntu 26.04.
 [project]
 name = "ansible-github"
 version = "0.0.0"
 description = "GitHub configuration via Ansible"
-requires-python = ">=3.12"
+requires-python = ">=3.13"
 dependencies = [
-  "ansible-core>=2.21,<2.22",
+  "ansible-core>=2.22,<2.23",
 ]
 
 [tool.uv]
