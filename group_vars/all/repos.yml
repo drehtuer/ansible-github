@@ -79,6 +79,11 @@ github_repos:
     homepage: https://drehtuer.github.io/podsilo/
     topics: [android, nextcloud, podcast, podcast-client, ai-coding]
 
+  NextRssApp:
+    profiles: [homepage, claude-review]
+    description: RSS reader for Android
+    topics: [android, rss, rss-reader, ai-coding]
+
   # Web apps
 
   # The site (documentation + letter editor) is deployed for release tags.
@@ -107,9 +112,6 @@ github_repos:
     profiles: [homepage, claude-review]
     description: Ansible provisioning for a personal WSL workstation (Ubuntu 24.04 / 26.04).
     topics: [ansible, dotfiles, setup, ai-coding]
-
-  antora:
-    profiles: [homepage]
 
   # Projects
 

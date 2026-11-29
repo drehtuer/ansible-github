@@ -30,7 +30,7 @@ CLI.
 ```sh
 ansible-playbook github.yml --check    # show differences, change nothing
 ansible-playbook github.yml            # apply
-ansible-playbook github.yml -e github_only=ShotgunApp,antora
+ansible-playbook github.yml -e github_only=ShotgunApp,NextRssApp
 ansible-playbook github.yml --tags repos    # only repository settings
 ansible-playbook github.yml --tags readme   # only the profile README
 ```
