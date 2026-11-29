@@ -4,8 +4,10 @@
 #
 # Commits straight to the default branch, unless its ruleset requires pull
 # requests: then the change goes to the branch <github_file_branch_prefix><file_what>
-# (reset to the default branch on every write) and a pull request is opened.
-# An open pull request that already has the desired content is left alone.
+# and a pull request is opened. An open pull request gets a new commit on top
+# (resetting its branch to the default branch would make GitHub close it); an
+# open one that already has the desired content is left alone. Without an open
+# pull request, the branch is (re)started from the default branch.
 - name: "{{ repo_name }} | {{ file_what }} | Read file"
   ansible.builtin.uri:
     url: "{{ _url }}/contents/{{ file_path }}?ref={{ _s.default_branch | urlencode }}"
@@ -87,12 +89,19 @@
 
     - name: "{{ repo_name }} | {{ file_what }} | Write"
       when: not _file_pr_ok and not ansible_check_mode
+      vars:
+        _file_pr_open: "{{ _file_pr.json | length > 0 }}"
+        # Blob sha of the file where the commit goes (needed to update it).
+        _file_sha: >-
+          {{ (_file_on_branch.json.sha if _file_on_branch.status == 200 else '')
+             if _file_pr_open else (_file.json.sha if _file.status == 200 else '') }}
       block:
         - name: "{{ repo_name }} | {{ file_what }} | Read default branch"
           ansible.builtin.uri:
             url: "{{ _url }}/git/ref/heads/{{ _s.default_branch }}"
             headers: "{{ github_headers }}"
           register: _file_base
+          when: not _file_pr_open
 
         - name: "{{ repo_name }} | {{ file_what }} | Read pull request branch"
           ansible.builtin.uri:
@@ -100,6 +109,7 @@
             headers: "{{ github_headers }}"
             status_code: [200, 404]
           register: _file_head
+          when: not _file_pr_open
 
         # The branch is owned by the playbook: it always starts from the
         # current default branch, so commits pushed to it by hand are dropped.
@@ -115,6 +125,7 @@
                  else {'sha': _file_base.json.object.sha, 'ref': 'refs/heads/' ~ _file_branch} }}
             status_code: [200, 201]
           changed_when: true
+          when: not _file_pr_open
 
         - name: "{{ repo_name }} | {{ file_what }} | Commit to pull request branch"
           ansible.builtin.uri:
@@ -125,7 +136,7 @@
             body: >-
               {{ {'message': file_message, 'branch': _file_branch}
                  | combine({'content': file_content | b64encode} if file_present else {})
-                 | combine({'sha': _file.json.sha} if _file.status == 200 else {}) }}
+                 | combine({'sha': _file_sha} if _file_sha else {}) }}
             status_code: [200, 201]
           changed_when: true
 
@@ -145,4 +156,4 @@
                 every playbook run reports it as a difference.
             status_code: [201]
           changed_when: true
-          when: _file_pr.json | length == 0
+          when: not _file_pr_open
