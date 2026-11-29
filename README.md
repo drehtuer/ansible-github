@@ -21,7 +21,8 @@ differences.
 
 ## Usage
 
-Needs Ansible (core 2.16+) and a GitHub token with the `repo` scope, taken
+Needs Ansible (core 2.16 to 2.18: 2.19 made `when:` strict about booleans, and
+several conditions here test a dict or `None` directly) and a GitHub token with the `repo` scope, taken
 from `GITHUB_TOKEN` or else from `gh auth token`. Repos with Claude review
 also need the `workflow` scope (`gh auth refresh -s workflow`) and the `gh`
 CLI.
@@ -165,7 +166,8 @@ Update them in the template instead.
 ## Profile README
 
 `roles/github_profile_readme` lists every public repo from `repos.yml` in the
-README of the profile repo, with [shields.io](https://shields.io) badges for
+README of the profile repo, sorted by name (case-insensitive, independent of the
+order in `repos.yml`), with [shields.io](https://shields.io) badges for
 the latest release, open issues, open pull requests and the build status (check runs on the default
 branch; `–` for repos without workflows). The badges update live; the playbook
 only needs to run when repos are added, removed or renamed.
