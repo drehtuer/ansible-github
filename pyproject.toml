@@ -1,0 +1,14 @@
+# The toolchain: ansible-core, pinned in uv.lock and installed into .venv
+# by `uv sync`. The playbook only needs ansible.builtin, so no collections.
+[project]
+name = "ansible-github"
+version = "0.0.0"
+description = "GitHub configuration via Ansible"
+requires-python = ">=3.12"
+dependencies = [
+  "ansible-core>=2.21,<2.22",
+]
+
+[tool.uv]
+# A dependency manifest, not a distributable package.
+package = false

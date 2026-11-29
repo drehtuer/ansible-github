@@ -3,3 +3,6 @@
 /vault/*
 !/vault/.gitkeep
 __pycache__/
+
+# uv
+/.venv/

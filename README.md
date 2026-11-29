@@ -18,16 +18,18 @@ differences.
 | `roles/github_profile_readme/` | Writes the repository table (badges for latest release, open issues, PRs, build status) into the profile README (`<owner>/<owner>`). |
 | `filter_plugins/github.py` | Merging and validating settings, comparing them with GitHub. |
 | `github.yml` | The playbook. |
+| `pyproject.toml`, `uv.lock` | The toolchain (ansible-core), installed with `uv sync`. |
 
 ## Usage
 
-Needs Ansible (core 2.16 to 2.18: 2.19 made `when:` strict about booleans, and
-several conditions here test a dict or `None` directly) and a GitHub token with the `repo` scope, taken
-from `GITHUB_TOKEN` or else from `gh auth token`. Repos with Claude review
-also need the `workflow` scope (`gh auth refresh -s workflow`) and the `gh`
-CLI.
+Needs ansible-core 2.21, pinned in `pyproject.toml` / `uv.lock`, and a GitHub
+token with the `repo` scope, taken from `GITHUB_TOKEN` or else from
+`gh auth token`. Repos with Claude review also need the `workflow` scope
+(`gh auth refresh -s workflow`) and the `gh` CLI.
 
 ```sh
+uv sync                                # install the locked ansible-core into .venv
+source .venv/bin/activate
 ansible-playbook github.yml --check    # show differences, change nothing
 ansible-playbook github.yml            # apply
 ansible-playbook github.yml -e github_only=ShotgunApp,NextRssApp
