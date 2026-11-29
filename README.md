@@ -119,7 +119,8 @@ environment isn't touched.
 
 Repos with the `claude-review` profile get an automated review by Claude
 ([claude-code-action](https://github.com/anthropics/claude-code-action) with the
-`code-review` plugin) on every pull request, posted as inline comments:
+`code-review` plugin) on every pull request, posted as one pull request
+review:
 
 ```yaml
 github_repos:
@@ -163,6 +164,20 @@ matters: anyone who can push a branch can change the workflow in their PR and
 read the secret. Other values: `first_time_contributors` (GitHub's default),
 `first_time_contributors_new_to_github`, or `null` to leave it unmanaged. Public
 repos only.
+
+**One notification when there are findings, none when there are none.** Claude
+posts nothing itself: the `review` job runs the plugin without `--comment`,
+with a read-only token, and returns the issues that survived validation and
+any open questions for the author as structured output (`--json-schema`). The
+`post` job, the only one with write access, turns them into a single review:
+the issues as inline comments, the questions in its body. A clean review posts
+nothing, so it sends no mail. Should GitHub reject an inline comment (a line
+outside the diff), the issues go into the review body instead, still as one
+review. The plugin skips a pull request it has already reviewed (it looks for
+the `## Code review` heading), so a clean pull request is reviewed again on
+every push, silently, and one with findings usually is not. A failed run still
+sends GitHub Actions' failure mail, which is set in your notification
+settings, not here.
 
 The review uses the workflow's `GITHUB_TOKEN`, so comments come from
 `github-actions[bot]` and the Claude GitHub App is not needed. It is skipped for
