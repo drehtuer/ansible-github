@@ -158,3 +158,98 @@
       loop: [branch, tag]
       loop_control:
         loop_var: _kind
+
+# --- Fork pull request approval ---------------------------------------------
+- name: "{{ repo_name }} | Fork pull request approval"
+  when: _s.fork_pr_approval is not none
+  block:
+    - name: "{{ repo_name }} | Read fork pull request approval"
+      ansible.builtin.uri:
+        url: "{{ _url }}/actions/permissions/fork-pr-contributor-approval"
+        headers: "{{ github_headers }}"
+      register: _fork_approval
+      check_mode: false
+
+    - name: "{{ repo_name }} | Update fork pull request approval"
+      ansible.builtin.include_tasks: write.yml
+      when: _fork_approval.json.approval_policy != _s.fork_pr_approval
+      vars:
+        write_what: fork_pr_approval
+        write_changes: ["{{ _fork_approval.json.approval_policy }} -> {{ _s.fork_pr_approval }}"]
+        write_method: PUT
+        write_url: "{{ _url }}/actions/permissions/fork-pr-contributor-approval"
+        write_body: {approval_policy: "{{ _s.fork_pr_approval }}"}
+
+# --- Claude review ----------------------------------------------------------
+- name: "{{ repo_name }} | Claude review"
+  when: _s.claude_review is not none
+  block:
+    - name: "{{ repo_name }} | Read Claude token secret"
+      ansible.builtin.uri:
+        url: "{{ _url }}/actions/secrets/CLAUDE_CODE_OAUTH_TOKEN"
+        headers: "{{ github_headers }}"
+        status_code: [200, 404]
+      register: _claude_secret
+      check_mode: false
+      when: _s.claude_review is mapping
+
+    # GitHub never returns a secret's value, so an existing one can't be
+    # compared: it is set when missing, or for everyone with
+    # -e github_rotate_secrets=true (after putting a new token in the vault).
+    - name: "{{ repo_name }} | Claude token secret"
+      when: _s.claude_review is mapping
+      vars:
+        _claude_secret_age: >-
+          {{ (now(utc=true) - (_claude_secret.json.updated_at | to_datetime('%Y-%m-%dT%H:%M:%SZ'))).days
+             if _claude_secret.status == 200 else 0 }}
+      block:
+        # Setup tokens are valid for a year.
+        - name: "{{ repo_name }} | Warn about an old Claude token"
+          ansible.builtin.set_fact:
+            _changes: >-
+              {{ _changes + ['secret CLAUDE_CODE_OAUTH_TOKEN: set %s days ago, the token expires after a year; renew it (see README)' | format(_claude_secret_age)] }}
+          when:
+            - _claude_secret.status == 200
+            - _claude_secret_age | int >= github_claude_token_warn_days
+            - not github_rotate_secrets | bool
+
+        - name: "{{ repo_name }} | Set Claude token secret"
+          when: _claude_secret.status == 404 or github_rotate_secrets | bool
+          block:
+            - name: "{{ repo_name }} | Record Claude token secret"
+              ansible.builtin.set_fact:
+                _changes: >-
+                  {{ _changes + ['secret CLAUDE_CODE_OAUTH_TOKEN: '
+                     ~ ('missing -> set' if _claude_secret.status == 404 else 'rotate')] }}
+
+            - name: "{{ repo_name }} | Check the Claude token"
+              ansible.builtin.assert:
+                that: github_claude_code_oauth_token | length > 0
+                fail_msg: >-
+                  {{ repo_name }} uses claude_review, but github_claude_code_oauth_token
+                  is empty. Put it in group_vars/all/vault_claude.yml or export
+                  CLAUDE_CODE_OAUTH_TOKEN.
+                quiet: true
+              when: not ansible_check_mode
+
+            # The API wants the value sealed with the repo's public key
+            # (libsodium); gh does that.
+            - name: "{{ repo_name }} | Write Claude token secret"
+              ansible.builtin.command:
+                argv: [gh, secret, set, CLAUDE_CODE_OAUTH_TOKEN, --repo, "{{ github_owner }}/{{ repo_name }}"]
+                stdin: "{{ github_claude_code_oauth_token | trim }}"
+                stdin_add_newline: false
+              environment:
+                GH_TOKEN: "{{ github_token }}"
+              no_log: true
+              changed_when: true
+              when: not ansible_check_mode
+
+    - name: "{{ repo_name }} | Claude review workflow"
+      ansible.builtin.include_tasks: file.yml
+      vars:
+        file_what: claude-review
+        file_path: .github/workflows/claude-review.yml
+        file_present: "{{ _s.claude_review is mapping }}"
+        file_content: "{{ lookup('ansible.builtin.template', 'claude-review.yml.j2') if _s.claude_review is mapping else '' }}"
+        file_message: "{{ (_s.claude_review is mapping) | ternary('Add', 'Remove') }} automated Claude review"

@@ -22,3 +22,17 @@ github_ruleset_adopt_names:
   tag: [Releases]
 
 github_api: https://api.github.com
+
+# Claude Code OAuth token (`claude setup-token`) for repos with claude_review.
+# It is stored as the Actions secret CLAUDE_CODE_OAUTH_TOKEN in every such repo
+# that doesn't have it yet. Normally set in group_vars/all/vault_claude.yml;
+# falls back to the CLAUDE_CODE_OAUTH_TOKEN env var.
+github_claude_code_oauth_token: "{{ lookup('ansible.builtin.env', 'CLAUDE_CODE_OAUTH_TOKEN') }}"
+# Overwrite the secret in every repo (-e github_rotate_secrets=true).
+github_rotate_secrets: false
+# Report a token secret this old (setup tokens are valid for 365 days).
+github_claude_token_warn_days: 330
+
+# Pull requests opened for managed files (e.g. the Claude review workflow)
+# come from branches named <prefix><file>.
+github_file_branch_prefix: ansible-github/

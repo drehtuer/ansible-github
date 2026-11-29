@@ -13,6 +13,14 @@ PAGES_DEFAULTS = {
     "cname": None,
 }
 TEMPLATE_KEYS = {"owner", "repository", "include_all_branches"}
+FORK_PR_APPROVAL = (
+    "first_time_contributors_new_to_github", "first_time_contributors",
+    "all_external_contributors",
+)
+CLAUDE_REVIEW_DEFAULTS = {
+    "branches": None,   # PR target branches; None = the default branch
+    "model": None,      # None = the action's default model
+}
 
 # Settings sent with PATCH /repos/{owner}/{repo}; key names match the API.
 REPO_FIELDS = [
@@ -94,6 +102,18 @@ def github_settings(repo, name, standard, profiles):
             raise AnsibleFilterError(name + ': pages.build_type must be "workflow" or "legacy"')
     elif merged["pages"] not in (None, False):
         raise AnsibleFilterError(name + ": pages must be null, false or a dict")
+    if isinstance(merged["claude_review"], dict):
+        _check_keys(name + ".claude_review", merged["claude_review"], CLAUDE_REVIEW_DEFAULTS)
+        merged["claude_review"] = _merge(CLAUDE_REVIEW_DEFAULTS, merged["claude_review"])
+        if merged["claude_review"]["branches"] is None:
+            merged["claude_review"]["branches"] = [merged["default_branch"]]
+        if not merged["claude_review"]["branches"]:
+            raise AnsibleFilterError(name + ": claude_review.branches must not be empty")
+    elif merged["claude_review"] not in (None, False):
+        raise AnsibleFilterError(name + ": claude_review must be null, false or a dict")
+    if merged["fork_pr_approval"] not in (None,) + FORK_PR_APPROVAL:
+        raise AnsibleFilterError(
+            "%s: fork_pr_approval must be null or one of %s" % (name, ", ".join(FORK_PR_APPROVAL)))
     if merged["visibility"] not in ("public", "private"):
         raise AnsibleFilterError(name + ': visibility must be "public" or "private"')
     if not (merged["allow_merge_commit"] or merged["allow_squash_merge"] or merged["allow_rebase_merge"]):
@@ -101,9 +121,10 @@ def github_settings(repo, name, standard, profiles):
 
     if merged["rulesets_available"] is None:
         merged["rulesets_available"] = merged["visibility"] == "public"
-    # Pages are only managed on public repositories.
+    # Pages and fork approval are only managed on public repositories.
     if merged["visibility"] == "private":
         merged["pages"] = None
+        merged["fork_pr_approval"] = None
     merged["tag_protection"]["patterns"] = [
         p if p.startswith(("refs/", "~")) else "refs/tags/" + p
         for p in merged["tag_protection"]["patterns"]]
