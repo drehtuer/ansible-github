@@ -81,6 +81,14 @@ github_repos:
 
   # Infrastructure
 
+  # Build containers shared by the devcontainers and the CI of the other
+  # repositories, published to ghcr.io.
+  BuildContainers:
+    profiles: [claude-review]
+    description: Shared build containers for devcontainers and CI, published to ghcr.io
+    topics: [devcontainer, docker, android, ci, ai-coding]
+    pages: false
+
   ansible-drehtuer:
     profiles: [homepage, claude-review]
     description: Ansible configuration for the domains drehtuer.de and drehtuer.net

@@ -1,7 +1,8 @@
 # Lists every public, managed repository in the profile README with
 # shields.io badges for the latest release, open issues, open pull requests
 # and build status (check runs on the default branch). Private repos are
-# never read, so their names can't end up in the README.
+# never read, so their names can't end up in the README. Rows are sorted by
+# name, case-insensitively, whatever the order in repos.yml.
 
 - name: Resolve public repositories
   ansible.builtin.set_fact:
