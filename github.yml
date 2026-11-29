@@ -3,7 +3,7 @@
 #
 #   ansible-playbook github.yml --check     # report differences, change nothing
 #   ansible-playbook github.yml             # apply
-#   ansible-playbook github.yml -e github_only=ShotgunApp,dotfiles
+#   ansible-playbook github.yml -e github_only=ShotgunApp,antora
 #   ansible-playbook github.yml --tags readme    # only the profile README
 - name: Configure GitHub repositories
   hosts: localhost
