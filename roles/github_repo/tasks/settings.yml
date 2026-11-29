@@ -142,6 +142,88 @@
         write_url: "{{ _url }}/pages"
         write_body: "{{ _pages_diff.body }}"
 
+    # Tags allowed to deploy the site (pages.deploy_tags), e.g. releases.
+    # GitHub creates the github-pages environment with the default branch
+    # as the only allowed source; tag runs are rejected without a policy.
+    - name: "{{ repo_name }} | Pages deployments from tags"
+      when: _s.pages is mapping and _s.pages.deploy_tags is not none
+      vars:
+        _env_url: "{{ _url }}/environments/github-pages"
+      block:
+        - name: "{{ repo_name }} | Read Pages environment"
+          ansible.builtin.uri:
+            url: "{{ _env_url }}"
+            headers: "{{ github_headers }}"
+            status_code: [200, 404]
+          register: _pages_env
+          check_mode: false
+
+        - name: "{{ repo_name }} | Read Pages deployment policies"
+          ansible.builtin.uri:
+            url: "{{ _env_url }}/deployment-branch-policies?per_page=100"
+            headers: "{{ github_headers }}"
+          register: _pages_policies
+          check_mode: false
+          when: _pages_env.status == 200 and _pages_env.json.deployment_branch_policy is not none
+
+        - name: "{{ repo_name }} | Compare Pages deployment policies"
+          ansible.builtin.set_fact:
+            _tag_diff: >-
+              {{ _s | github_pages_tag_policies(
+                   _pages_env.json if _pages_env.status == 200 else none,
+                   _pages_policies.json.branch_policies if _pages_policies.json is defined else [],
+                   repo_name) }}
+
+        - name: "{{ repo_name }} | Pages deployment policies"
+          when: _tag_diff is mapping
+          block:
+            - name: "{{ repo_name }} | Record Pages deployment policies"
+              ansible.builtin.set_fact:
+                _changes: "{{ _changes + ['pages deployments'] | product(_tag_diff.changes) | map('join', ': ') | list }}"
+
+            - name: "{{ repo_name }} | Create Pages environment"
+              ansible.builtin.uri:
+                url: "{{ _env_url }}"
+                method: PUT
+                headers: "{{ github_headers }}"
+                body_format: json
+                body: {deployment_branch_policy: {protected_branches: false, custom_branch_policies: true}}
+              changed_when: true
+              when: _tag_diff.create_env and not ansible_check_mode
+
+            - name: "{{ repo_name }} | Allow deployments from the default branch"
+              ansible.builtin.uri:
+                url: "{{ _env_url }}/deployment-branch-policies"
+                method: POST
+                headers: "{{ github_headers }}"
+                body_format: json
+                body: {name: "{{ _s.default_branch }}", type: branch}
+              changed_when: true
+              when: _tag_diff.create_env and not ansible_check_mode
+
+            - name: "{{ repo_name }} | Allow deployments from tags"
+              ansible.builtin.uri:
+                url: "{{ _env_url }}/deployment-branch-policies"
+                method: POST
+                headers: "{{ github_headers }}"
+                body_format: json
+                body: {name: "{{ item }}", type: tag}
+              loop: "{{ _tag_diff.add }}"
+              changed_when: true
+              when: not ansible_check_mode
+
+            - name: "{{ repo_name }} | Disallow deployments from tags"
+              ansible.builtin.uri:
+                url: "{{ _env_url }}/deployment-branch-policies/{{ item.id }}"
+                method: DELETE
+                headers: "{{ github_headers }}"
+                status_code: [204]
+              loop: "{{ _tag_diff.remove }}"
+              loop_control:
+                label: "{{ item.name }}"
+              changed_when: true
+              when: not ansible_check_mode
+
 # --- Rulesets ---------------------------------------------------------------
 - name: "{{ repo_name }} | Rulesets"
   when: _s.rulesets_available

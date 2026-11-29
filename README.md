@@ -106,6 +106,13 @@ stays empty until the repo has a workflow that deploys it
 branch-based site, `pages: false` to remove it, `pages: null` to leave it
 unmanaged. Private repos are never given a site.
 
+A site deployed by a workflow that runs for a tag (e.g. on release) needs
+`pages: {deploy_tags: ["v*"]}`: GitHub only lets the default branch deploy
+to the `github-pages` environment, and rejects runs for tags. The listed
+patterns are added as tag policies to that environment (and tag policies not
+listed are removed); its branch policies are left alone. Default `null`: the
+environment isn't touched.
+
 ## Automated Claude review
 
 Repos with the `claude-review` profile get an automated review by Claude

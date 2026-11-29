@@ -81,9 +81,11 @@ github_repos:
 
   # Web apps
 
+  # The site (documentation + letter editor) is deployed for release tags.
   NextLetter:
-    profiles: [claude-review]
+    profiles: [homepage, claude-review]
     description: Write DIN 5008 letters in AsciiDoc and print them as PDF, right in the browser
+    pages: {deploy_tags: ["v*"]}
     topics: [asciidoc, din-5008, letter, pdf, nextcloud, ai-coding]
 
   # Infrastructure

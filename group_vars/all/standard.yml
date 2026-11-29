@@ -55,6 +55,8 @@ github_repo_standard:
   # private ones.
   #   {}    = Actions-based site
   #   {build_type: legacy, source_branch: main, source_path: /, cname: ...} = branch-based
+  #   {deploy_tags: ["v*"]} = Actions-based site that tag runs (releases) may
+  #     deploy too; null (default) leaves the github-pages environment alone
   #   false = make sure there is no Pages site
   #   null  = not managed
   pages: {}
