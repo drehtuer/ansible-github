@@ -11,7 +11,9 @@ PAGES_DEFAULTS = {
     "source_branch": "main",
     "source_path": "/",
     "cname": None,
+    "deploy_tags": None,   # tag patterns allowed to deploy; None = not managed
 }
+PAGES_ENVIRONMENT = "github-pages"
 TEMPLATE_KEYS = {"owner", "repository", "include_all_branches"}
 FORK_PR_APPROVAL = (
     "first_time_contributors_new_to_github", "first_time_contributors",
@@ -100,6 +102,9 @@ def github_settings(repo, name, standard, profiles):
         merged["pages"] = _merge(PAGES_DEFAULTS, merged["pages"])
         if merged["pages"]["build_type"] not in ("workflow", "legacy"):
             raise AnsibleFilterError(name + ': pages.build_type must be "workflow" or "legacy"')
+        tags = merged["pages"]["deploy_tags"]
+        if tags is not None and not (isinstance(tags, list) and all(isinstance(t, str) and t for t in tags)):
+            raise AnsibleFilterError(name + ": pages.deploy_tags must be null or a list of tag patterns")
     elif merged["pages"] not in (None, False):
         raise AnsibleFilterError(name + ": pages must be null, false or a dict")
     if isinstance(merged["claude_review"], dict):
@@ -219,6 +224,39 @@ def github_pages_diff(s, current):
     return {"method": "PUT", "body": body, "changes": changes} if changes else None
 
 
+def github_pages_tag_policies(s, env, policies, name):
+    """Tag deployment policies of the github-pages environment, so that a
+    workflow run for a tag (e.g. a release) may deploy the site. Branch
+    policies are left alone.
+
+    `env` is the GET /environments/github-pages response (None if the
+    environment doesn't exist yet), `policies` its deployment branch
+    policies. Returns None if nothing is to be done, else
+    {create_env, add: [pattern], remove: [{id, name}], changes}."""
+    p = s["pages"]
+    if not isinstance(p, dict) or p["build_type"] != "workflow" or p["deploy_tags"] is None:
+        return None
+    if env is not None:
+        dbp = env.get("deployment_branch_policy")
+        if dbp is None:
+            return None   # any branch or tag may deploy
+        if not dbp.get("custom_branch_policies"):
+            raise AnsibleFilterError(
+                "%s: the %s environment only allows protected branches, so tags can't be "
+                "added. Switch it to \"Selected branches and tags\" in the repository settings."
+                % (name, PAGES_ENVIRONMENT))
+
+    want = list(dict.fromkeys(p["deploy_tags"]))
+    have = {x["name"]: x["id"] for x in policies or [] if x.get("type") == "tag"}
+    add = [t for t in want if t not in have]
+    remove = [{"id": i, "name": n} for n, i in have.items() if n not in want]
+    changes = (["create environment with deployments from %s" % s["default_branch"]] if env is None else []) \
+        + ["allow tag %s" % t for t in add] + ["disallow tag %s" % r["name"] for r in remove]
+    if not changes:
+        return None
+    return {"create_env": env is None, "add": add, "remove": remove, "changes": changes}
+
+
 # --- rulesets ---------------------------------------------------------------
 
 def _merge_methods(s):
@@ -334,6 +372,7 @@ class FilterModule(object):
             "github_create_request": github_create_request,
             "github_repo_diff": github_repo_diff,
             "github_pages_diff": github_pages_diff,
+            "github_pages_tag_policies": github_pages_tag_policies,
             "github_ruleset": github_ruleset,
             "github_ruleset_find": github_ruleset_find,
             "github_ruleset_diff": github_ruleset_diff,
