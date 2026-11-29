@@ -22,7 +22,7 @@ differences.
 
 ## Usage
 
-Needs ansible-core 2.21, pinned in `pyproject.toml` / `uv.lock`, and a GitHub
+Needs ansible-core 2.22 (Python 3.13 or newer), pinned in `pyproject.toml` / `uv.lock`, and a GitHub
 token with the `repo` scope, taken from `GITHUB_TOKEN` or else from
 `gh auth token`. Repos with Claude review also need the `workflow` scope
 (`gh auth refresh -s workflow`) and the `gh` CLI.
