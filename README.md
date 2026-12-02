@@ -13,8 +13,8 @@ differences.
 | `group_vars/all/repos.yml` | **The list of public repositories** and the **profiles**. One entry per repo, with only the settings that differ from the standard. |
 | `group_vars/all/vault.yml` | The private repositories. **Encrypted** with `ansible-vault`, so their names stay private. |
 | `group_vars/all/vault_claude.yml` | The Claude Code OAuth token for the Claude review. **Encrypted.** |
-| `roles/github_repo/tasks/` | What a "standard repo" is made of: settings, topics, Dependabot, immutable releases, Pages, rulesets, Claude review. |
-| `roles/github_repo/templates/` | Files the playbook keeps in repos (the Claude review workflow). |
+| `roles/github_repo/tasks/` | What a "standard repo" is made of: settings, topics, Dependabot, immutable releases, Pages, rulesets, Claude review, prek. |
+| `roles/github_repo/templates/` | Files the playbook keeps in repos (the Claude review and prek workflows). |
 | `roles/github_profile_readme/` | Writes the repository table (badges for latest release, open issues, PRs, build status) into the profile README (`<owner>/<owner>`). |
 | `filter_plugins/github.py` | Merging and validating settings, comparing them with GitHub. |
 | `github.yml` | The playbook. |
@@ -186,6 +186,49 @@ Dependabot). A new push cancels the review still running for the previous
 one. Don't let Renovate update the
 action versions in the generated file, because the next run reverts them.
 Update them in the template instead.
+
+## Repository hygiene with prek
+
+Repos with the `prek` profile get `.github/workflows/prek.yml`, rendered from
+`roles/github_repo/templates/prek.yml.j2`. It runs
+[prek](https://prek.j178.dev) over the repo's own `.pre-commit-config.yaml`
+on every pull request and every push to the default branch: whitespace and
+line endings, merge-conflict markers, private keys, executable bits, and file
+syntax. `no-commit-to-branch` is skipped there, because it guards local
+commits and would fail every push to `main`.
+
+```yaml
+github_repos:
+  ShotgunApp:
+    profiles: [homepage, codeql, claude-review, prek]
+```
+
+The workflow is the same in every repo; what each repo checks lives in its
+`.pre-commit-config.yaml`, which the playbook does not write. **Add that
+config before giving a repo the profile**, or its first run fails because
+prek has nothing to run. The file is written like the Claude review workflow:
+a direct commit to an unprotected default branch, otherwise a pull request
+from `ansible-github/prek`.
+
+`prek: false` removes the workflow. ansible-drehtuer and ansible-workstation
+use it: they run prek from `invoke lint`, which their CI already calls, and
+their rules allow no CI-only command.
+
+## Keeping the templates current
+
+Renovate updates the action pins and the prek version in
+`roles/github_repo/templates/*.yml.j2`, like any workflow here
+(`renovate.json`). A version without an action pin carries a Jinja comment
+on the line above, which does not reach the rendered file:
+
+```yaml
+{# renovate: datasource=github-releases depName=j178/prek #}
+          prek-version: 0.6.0
+```
+
+The next playbook run takes a merged update to every repo. Renovate must not
+update the generated files in the repos themselves, because the next run
+would revert them (see *Automated Claude review*).
 
 ## Profile README
 
