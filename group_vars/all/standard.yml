@@ -72,6 +72,17 @@ github_repo_standard:
   # Opt in with the claude-review profile (repos.yml).
   claude_review: null
 
+  # Repository hygiene with prek (https://prek.j178.dev): the workflow
+  # .github/workflows/prek.yml, which runs the repo's own
+  # .pre-commit-config.yaml on every pull request and push to main. The repo
+  # has to have that config; the playbook does not write it.
+  #   null  = not managed
+  #   {}    = keep the workflow
+  #   false = make sure the workflow file is gone (for repos that run prek
+  #           some other way, e.g. from `invoke lint`)
+  # Opt in with the prek profile (repos.yml).
+  prek: null
+
   # "Approval for running fork pull request workflows from contributors".
   # Public repos only; ignored for private ones.
   #   null = not managed

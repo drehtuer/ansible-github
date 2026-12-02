@@ -335,3 +335,14 @@
         file_present: "{{ _s.claude_review is mapping }}"
         file_content: "{{ lookup('ansible.builtin.template', 'claude-review.yml.j2') if _s.claude_review is mapping else '' }}"
         file_message: "{{ (_s.claude_review is mapping) | ternary('Add', 'Remove') }} automated Claude review"
+
+# --- prek -------------------------------------------------------------------
+- name: "{{ repo_name }} | prek workflow"
+  ansible.builtin.include_tasks: file.yml
+  when: _s.prek is not none
+  vars:
+    file_what: prek
+    file_path: .github/workflows/prek.yml
+    file_present: "{{ _s.prek is mapping }}"
+    file_content: "{{ lookup('ansible.builtin.template', 'prek.yml.j2') if _s.prek is mapping else '' }}"
+    file_message: "{{ (_s.prek is mapping) | ternary('Add', 'Remove') }} the prek workflow"

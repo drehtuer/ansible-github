@@ -35,52 +35,57 @@ github_profiles:
     claude_review: {}
     fork_pr_approval: all_external_contributors
 
+  # The prek workflow runs the repo's .pre-commit-config.yaml (hygiene
+  # checks) on every pull request and push to main.
+  prek:
+    prek: {}
+
 # --- Repositories -----------------------------------------------------------
 github_repos:
   # Profile README shown on https://github.com/drehtuer. Its badge table is
   # written by automation, so commits go straight to main without a PR.
   drehtuer:
-    profiles: [claude-review]
+    profiles: [claude-review, prek]
     description: Profile README
     branch_protection: {enabled: false}
 
   ansible-github:
-    profiles: [claude-review]
+    profiles: [claude-review, prek]
     description: GitHub configuration via Ansible
     topics: [ansible, github, ai-coding]
 
   # Android apps
 
   ShotgunApp:
-    profiles: [homepage, codeql, claude-review]
+    profiles: [homepage, codeql, claude-review, prek]
     description: Android app to pick a starting player, teams, or player order
     topics: [android, boardgame, choices, ai-coding]
     branch_protection:
       required_status_checks: [Build, Unit tests, Static analysis]
 
   dInfinityApp:
-    profiles: [homepage, claude-review]
+    profiles: [homepage, claude-review, prek]
     description: A dice roller for Android
     topics: [boardgame, dice, dice-roller, tabletop, android, ai-coding, 3d-rendering, physics-simulation]
 
   NextGalleryApp:
-    profiles: [homepage, claude-review]
+    profiles: [homepage, claude-review, prek]
     description: Gallery app for Android
     topics: [ai-coding, android, gallery-viewer, nextcloud, osm]
 
   NextAlarmApp:
-    profiles: [homepage, claude-review]
+    profiles: [homepage, claude-review, prek]
     description: An alarm clock for Android that takes alarms from calendar entries
     topics: [ai-coding, alarm-clock, android, calendar]
 
   podsiloApp:
-    profiles: [homepage, codeql, claude-review]
+    profiles: [homepage, codeql, claude-review, prek]
     description: Podcast catcher app for Android that uses Nextcloud's gPodder backend.
     homepage: https://drehtuer.github.io/podsilo/
     topics: [android, nextcloud, podcast, podcast-client, ai-coding]
 
   NextRssApp:
-    profiles: [homepage, claude-review]
+    profiles: [homepage, claude-review, prek]
     description: RSS reader for Android
     topics: [android, rss, rss-reader, ai-coding]
 
@@ -88,7 +93,7 @@ github_repos:
 
   # The site (documentation + letter editor) is deployed for release tags.
   NextLetter:
-    profiles: [homepage, claude-review]
+    profiles: [homepage, claude-review, prek]
     description: Write DIN 5008 letters in AsciiDoc and print them as PDF, right in the browser
     pages: {deploy_tags: ["v*"]}
     topics: [asciidoc, din-5008, letter, pdf, nextcloud, ai-coding]
@@ -98,29 +103,35 @@ github_repos:
   # Build containers shared by the devcontainers and the CI of the other
   # repositories, published to ghcr.io.
   BuildContainers:
-    profiles: [claude-review]
+    profiles: [claude-review, prek]
     description: Shared build containers for devcontainers and CI, published to ghcr.io
     topics: [devcontainer, docker, android, ci, ai-coding]
     pages: false
 
   ansible-drehtuer:
     profiles: [homepage, claude-review]
+    # prek runs from `invoke lint` (its CLAUDE.adoc rules out CI-only
+    # commands), so there must be no separate prek workflow.
+    prek: false
     description: Ansible configuration for the domains drehtuer.de and drehtuer.net
     topics: [ansible, server, setup, ai-coding]
 
   ansible-workstation:
     profiles: [homepage, claude-review]
+    # prek runs from `invoke lint` (its CLAUDE.adoc rules out CI-only
+    # commands), so there must be no separate prek workflow.
+    prek: false
     description: Ansible provisioning for a personal WSL workstation (Ubuntu 24.04 / 26.04).
     topics: [ansible, dotfiles, setup, ai-coding]
 
   # Projects
 
   AutomaticRecordDigitalizer:
-    profiles: [homepage, claude-review]
+    profiles: [homepage, claude-review, prek]
     description: A contraption to automatically and unsupervised record vinyl records DIY with AI
     topics: [automation, contraption, recording, vinyl]
     branch_protection:
       require_extra_approval_for_unattributed_changes: false
 
   GardenWateringSystem:
-    profiles: [claude-review]
+    profiles: [claude-review, prek]

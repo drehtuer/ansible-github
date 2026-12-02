@@ -2,5 +2,24 @@
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "extends": [
     "config:recommended"
+  ],
+  "github-actions": {
+    "description": "The workflow templates the playbook keeps in other repositories: their pins are updated here, and the next playbook run takes them there.",
+    "managerFilePatterns": [
+      "/(^|/)roles/github_repo/templates/[^/]+\\.ya?ml\\.j2$/"
+    ]
+  },
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "Versions in the workflow templates marked with a Jinja comment {# renovate: datasource=... depName=... #} on the line above",
+      "managerFilePatterns": [
+        "/(^|/)roles/github_repo/templates/[^/]+\\.ya?ml\\.j2$/"
+      ],
+      "matchStrings": [
+        "\\{#\\s*renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)\\s*#\\}\\n\\s*[\\w-]+:\\s*(?<currentValue>\\S+)"
+      ],
+      "extractVersionTemplate": "^v?(?<version>.+)$"
+    }
   ]
 }
