@@ -24,6 +24,7 @@ CLAUDE_REVIEW_DEFAULTS = {
     "model": None,      # None = the action's default model
 }
 PREK_DEFAULTS = {}      # no options yet: {} keeps the workflow as templated
+BETTERLEAKS_DEFAULTS = {}  # no options yet: {} keeps the workflow as templated
 
 # Settings sent with PATCH /repos/{owner}/{repo}; key names match the API.
 REPO_FIELDS = [
@@ -121,6 +122,10 @@ def github_settings(repo, name, standard, profiles):
         _check_keys(name + ".prek", merged["prek"], PREK_DEFAULTS)
     elif merged["prek"] not in (None, False):
         raise AnsibleFilterError(name + ": prek must be null, false or a dict")
+    if isinstance(merged["betterleaks"], dict):
+        _check_keys(name + ".betterleaks", merged["betterleaks"], BETTERLEAKS_DEFAULTS)
+    elif merged["betterleaks"] not in (None, False):
+        raise AnsibleFilterError(name + ": betterleaks must be null, false or a dict")
     if merged["fork_pr_approval"] not in (None,) + FORK_PR_APPROVAL:
         raise AnsibleFilterError(
             "%s: fork_pr_approval must be null or one of %s" % (name, ", ".join(FORK_PR_APPROVAL)))

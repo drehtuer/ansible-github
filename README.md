@@ -13,8 +13,8 @@ differences.
 | `group_vars/all/repos.yml` | **The list of public repositories** and the **profiles**. One entry per repo, with only the settings that differ from the standard. |
 | `group_vars/all/vault.yml` | The private repositories. **Encrypted** with `ansible-vault`, so their names stay private. |
 | `group_vars/all/vault_claude.yml` | The Claude Code OAuth token for the Claude review. **Encrypted.** |
-| `roles/github_repo/tasks/` | What a "standard repo" is made of: settings, topics, Dependabot, immutable releases, Pages, rulesets, Claude review, prek. |
-| `roles/github_repo/templates/` | Files the playbook keeps in repos (the Claude review and prek workflows). |
+| `roles/github_repo/tasks/` | What a "standard repo" is made of: settings, topics, Dependabot, immutable releases, Pages, rulesets, Claude review, prek, betterleaks. |
+| `roles/github_repo/templates/` | Files the playbook keeps in repos (the Claude review, prek and betterleaks workflows). |
 | `roles/github_profile_readme/` | Writes the repository table (badges for latest release, open issues, PRs, build status) into the profile README (`<owner>/<owner>`). |
 | `filter_plugins/github.py` | Merging and validating settings, comparing them with GitHub. |
 | `github.yml` | The playbook. |
@@ -214,9 +214,33 @@ from `ansible-github/prek`.
 use it: they run prek from `invoke lint`, which their CI already calls, and
 their rules allow no CI-only command.
 
+## Secret scanning with betterleaks
+
+Every repo gets `.github/workflows/betterleaks.yml`, rendered from
+`roles/github_repo/templates/betterleaks.yml.j2` (standard
+`betterleaks: {}`). It scans with
+[Betterleaks](https://github.com/betterleaks/betterleaks), the successor of
+gitleaks:
+
+- **A pull request** commit by commit (`base..head`), **a push to `main`**
+  the commits it adds, so a finding names the change that brought it. Old
+  findings in the history don't block new pull requests.
+- **A manual run** (*Run workflow*) scans the whole history.
+- Findings are redacted in the log.
+
+What counts as a finding is up to the repo: `.betterleaks.toml` (or
+`.gitleaks.toml`) for rules and allowlists, `.betterleaksignore` (or
+`.gitleaksignore`) for the fingerprints of accepted findings,
+`betterleaks:allow` on a line. Betterleaks loads a repo's config only when
+it is named, so the workflow passes it with `--config`. Locally the
+BuildContainers images have the same binary: `betterleaks git . --redact -v`.
+
+`betterleaks: false` removes the workflow. ansible-drehtuer and
+ansible-workstation use it, for the same reason as `prek: false`.
+
 ## Keeping the templates current
 
-Renovate updates the action pins and the prek version in
+Renovate updates the action pins and the prek and betterleaks versions in
 `roles/github_repo/templates/*.yml.j2`, like any workflow here
 (`renovate.json`). A version without an action pin carries a Jinja comment
 on the line above, which does not reach the rendered file:

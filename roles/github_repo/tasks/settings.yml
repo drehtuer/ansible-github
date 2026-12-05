@@ -346,3 +346,14 @@
     file_present: "{{ _s.prek is mapping }}"
     file_content: "{{ lookup('ansible.builtin.template', 'prek.yml.j2') if _s.prek is mapping else '' }}"
     file_message: "{{ (_s.prek is mapping) | ternary('Add', 'Remove') }} the prek workflow"
+
+# --- Betterleaks ------------------------------------------------------------
+- name: "{{ repo_name }} | betterleaks workflow"
+  ansible.builtin.include_tasks: file.yml
+  when: _s.betterleaks is not none
+  vars:
+    file_what: betterleaks
+    file_path: .github/workflows/betterleaks.yml
+    file_present: "{{ _s.betterleaks is mapping }}"
+    file_content: "{{ lookup('ansible.builtin.template', 'betterleaks.yml.j2') if _s.betterleaks is mapping else '' }}"
+    file_message: "{{ (_s.betterleaks is mapping) | ternary('Add', 'Remove') }} the betterleaks secret scan"
