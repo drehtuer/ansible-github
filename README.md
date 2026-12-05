@@ -151,9 +151,16 @@ ansible-vault edit group_vars/all/vault_claude.yml  # replace the token
 ansible-playbook github.yml --tags repos -e github_rotate_secrets=true
 ```
 
-Options: `claude_review: {branches: [main, "release/**"], model: ...}`.
+Options: `claude_review: {branches: [main, "release/**"], model: ..., effort: ...}`.
 `branches` are the pull request *target* branches (default: the default
-branch). The workflow file only lives on the default branch, so another target
+branch). `model` (default `fable`, Fable 5.2) runs the review and, through
+`CLAUDE_CODE_SUBAGENT_MODEL_FORCE`, every subagent the code-review plugin
+starts; the plugin otherwise picks Haiku, Sonnet and Opus itself. Fable usage
+may be billed to the account's usage credits rather than its plan limits, and
+headless runs don't ask first. `effort` (default `high`; `low`, `medium`,
+`high`, `xhigh` or `max`) is set with `CLAUDE_CODE_EFFORT_LEVEL`, which applies
+to the subagents too. `null` for either falls back to the action's default
+model (Opus 5.5) or the model's default effort (`medium`). The workflow file only lives on the default branch, so another target
 branch must contain it too. `claude_review: false` removes the workflow file
 (the secret is kept).
 
