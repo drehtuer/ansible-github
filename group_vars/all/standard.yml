@@ -67,7 +67,10 @@ github_repo_standard:
   # vault_claude.yml, set only if missing).
   #   null  = not managed
   #   {}    = review PRs into the default branch
-  #   {branches: [main, "release/**"], model: claude-sonnet-5-5}
+  #   {branches: [main, "release/**"], model: sonnet, effort: xhigh}
+  #     model (default fable) also runs every subagent of the review plugin;
+  #     effort (default high): low, medium, high, xhigh or max; null = the
+  #     action's default model (Opus 5.5) / the model's default effort
   #   false = make sure the workflow file is gone (the secret is kept)
   # Opt in with the claude-review profile (repos.yml).
   claude_review: null

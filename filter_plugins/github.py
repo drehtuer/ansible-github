@@ -21,8 +21,15 @@ FORK_PR_APPROVAL = (
 )
 CLAUDE_REVIEW_DEFAULTS = {
     "branches": None,   # PR target branches; None = the default branch
-    "model": None,      # None = the action's default model
+    # Model for the review and, forced, for every subagent the review plugin
+    # starts (it asks for haiku, sonnet and opus ones). None = the action's
+    # default model (Opus 5.5) and the plugin's own subagent choices.
+    "model": "fable",
+    # Effort for the review and its subagents. None = the model's default
+    # (medium for Fable 5.2 and Opus 5.5).
+    "effort": "high",
 }
+CLAUDE_EFFORTS = ("low", "medium", "high", "xhigh", "max")
 PREK_DEFAULTS = {}      # no options yet: {} keeps the workflow as templated
 
 # Settings sent with PATCH /repos/{owner}/{repo}; key names match the API.
@@ -115,6 +122,10 @@ def github_settings(repo, name, standard, profiles):
             merged["claude_review"]["branches"] = [merged["default_branch"]]
         if not merged["claude_review"]["branches"]:
             raise AnsibleFilterError(name + ": claude_review.branches must not be empty")
+        if merged["claude_review"]["effort"] not in (None,) + CLAUDE_EFFORTS:
+            raise AnsibleFilterError(
+                "%s: claude_review.effort must be null or one of %s"
+                % (name, ", ".join(CLAUDE_EFFORTS)))
     elif merged["claude_review"] not in (None, False):
         raise AnsibleFilterError(name + ": claude_review must be null, false or a dict")
     if isinstance(merged["prek"], dict):

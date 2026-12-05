@@ -100,6 +100,19 @@ jobs:
             could not decide from the diff, the pull request description
             and the repository, and a reviewer would need answered. Not
             issues restated as questions. Empty when there are none."}}}'
+{% if _s.claude_review.model or _s.claude_review.effort %}
+        env:
+{% if _s.claude_review.model %}
+          # The plugin asks for haiku, sonnet and opus subagents by name;
+          # FORCE runs them on this model too.
+          CLAUDE_CODE_SUBAGENT_MODEL: {{ _s.claude_review.model }}
+          CLAUDE_CODE_SUBAGENT_MODEL_FORCE: "1"
+{% endif %}
+{% if _s.claude_review.effort %}
+          # Wins over every other effort setting, subagents included.
+          CLAUDE_CODE_EFFORT_LEVEL: {{ _s.claude_review.effort }}
+{% endif %}
+{% endif %}
 {% raw %}
 
   # The only job with write access: it posts what the review returned.
