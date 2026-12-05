@@ -1,6 +1,9 @@
 # Keeps one file on the default branch at the desired content, or removes it.
 # Inputs: file_what (short name, also used for the PR branch), file_path,
-#         file_present (bool), file_content (when present), file_message.
+#         file_present (bool), file_content (when present), file_message,
+#         file_direct (optional, default false): commit straight to the
+#           default branch even if its ruleset will require pull requests
+#           (a repository created in this run, whose ruleset comes later).
 #
 # Commits straight to the default branch, unless its ruleset requires pull
 # requests: then the change goes to the branch <github_file_branch_prefix><file_what>
@@ -23,7 +26,8 @@
          if file_present else _file.status == 404 }}
     _file_via_pr: >-
       {{ _s.rulesets_available and _s.branch_protection.enabled
-         and _s.branch_protection.require_pull_request }}
+         and _s.branch_protection.require_pull_request
+         and not (file_direct | default(false) | bool) }}
     _file_branch: "{{ github_file_branch_prefix }}{{ file_what }}"
     _file_change: >-
       {{ ('update' if _file.status == 200 else 'create') if file_present else 'remove' }}

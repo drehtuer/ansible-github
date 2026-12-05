@@ -1,0 +1,50 @@
+# Makes sure one file exists on the default branch: creates it when missing,
+# never changes or removes it afterwards, so the repository owns its content.
+# Inputs: seed_what (short name, also used for the PR branch), seed_path,
+#         seed_content, seed_message,
+#         seed_also (optional): other paths that count as the file being
+#           there, e.g. .github/SECURITY.md for SECURITY.md,
+#         seed_instead_of (optional): paths that mean the file is due but
+#           has to be written by hand: no file is created and the run
+#           reports it, e.g. README.adoc next to an existing README.md.
+- name: "{{ repo_name }} | {{ seed_what }} | Look for the file"
+  ansible.builtin.uri:
+    url: "{{ _url }}/contents/{{ item }}?ref={{ _s.default_branch | urlencode }}"
+    headers: "{{ github_headers }}"
+    status_code: [200, 404]
+  register: _seed_found
+  # An empty repository (just created without auto_init) answers 404 too.
+  check_mode: false
+  loop: "{{ [seed_path] + (seed_also | default([])) + (seed_instead_of | default([])) }}"
+
+- name: "{{ repo_name }} | {{ seed_what }} | Decide"
+  ansible.builtin.set_fact:
+    _seed_present: >-
+      {{ _seed_found.results
+         | selectattr('item', 'in', [seed_path] + (seed_also | default([])))
+         | selectattr('status', 'eq', 200) | list | length > 0 }}
+    _seed_blocker: >-
+      {{ _seed_found.results
+         | selectattr('item', 'in', seed_instead_of | default([]))
+         | selectattr('status', 'eq', 200)
+         | map(attribute='item') | first | default('') }}
+
+- name: "{{ repo_name }} | {{ seed_what }} | Report"
+  ansible.builtin.set_fact:
+    _changes: >-
+      {{ _changes + [seed_what ~ ': ' ~ seed_path ~ ' missing; replace '
+         ~ _seed_blocker ~ ' with it by hand'] }}
+  when: not _seed_present and _seed_blocker | length > 0
+
+- name: "{{ repo_name }} | {{ seed_what }} | Create"
+  ansible.builtin.include_tasks: file.yml
+  when: not _seed_present and _seed_blocker | length == 0
+  vars:
+    file_what: "{{ seed_what }}"
+    file_path: "{{ seed_path }}"
+    file_present: true
+    file_content: "{{ seed_content }}"
+    file_message: "{{ seed_message }}"
+    # Straight to the default branch of a repository created in this run,
+    # before its ruleset exists: a pull request needs a branch to start from.
+    file_direct: "{{ _get.status == 404 }}"

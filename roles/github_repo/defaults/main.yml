@@ -36,3 +36,18 @@ github_claude_token_warn_days: 330
 # Pull requests opened for managed files (e.g. the Claude review workflow)
 # come from branches named <prefix><file>.
 github_file_branch_prefix: ansible-github/
+
+# Files every repository has (standard setting `seed_files`). Each is created
+# when missing, empty or from `template`, and never changed afterwards.
+#   also:       other paths that count as the file (GitHub reads a security
+#               policy from the root, .github/ or docs/)
+#   instead_of: paths that mean the file has to be written by hand; the run
+#               reports it instead of adding an empty README.adoc next to
+#               a README.md
+github_seed_files:
+  - {what: readme, path: README.adoc, instead_of: [README.md]}
+  - {what: editorconfig, path: .editorconfig}
+  - what: security-policy
+    path: SECURITY.md
+    template: SECURITY.md.j2
+    also: [.github/SECURITY.md, docs/SECURITY.md]
