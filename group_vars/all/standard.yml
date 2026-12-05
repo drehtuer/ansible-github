@@ -97,6 +97,15 @@ github_repo_standard:
   # Opt in with the prek profile (repos.yml).
   prek: null
 
+  # Secret scanning with Betterleaks (https://github.com/betterleaks/betterleaks):
+  # the workflow .github/workflows/betterleaks.yml, which scans the commits of
+  # every pull request and push to main. Every repository gets it.
+  #   null  = not managed
+  #   {}    = keep the workflow
+  #   false = make sure the workflow file is gone (for repos that scan some
+  #           other way, e.g. from `invoke lint`)
+  betterleaks: {}
+
   # "Approval for running fork pull request workflows from contributors".
   # Public repos only; ignored for private ones.
   #   null = not managed
