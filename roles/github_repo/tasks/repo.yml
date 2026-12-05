@@ -39,6 +39,28 @@
     write_url: "{{ _url }}"
     write_body: {archived: false}
 
+# Before the settings: in a repository created in this run they make the
+# first commit, straight to the default branch, before its ruleset requires
+# pull requests. Existing repositories get a pull request per missing file.
+- name: "{{ repo_name }} | Seed files"
+  ansible.builtin.include_tasks: seed.yml
+  when: _current is not none and not _s.archived and _s.seed_files
+  # The profile repository's README has to be README.md: GitHub shows no
+  # other on the profile page.
+  loop: >-
+    {{ github_seed_files | rejectattr('what', 'eq', 'readme') | list
+       if repo_name == github_owner else github_seed_files }}
+  loop_control:
+    loop_var: _seed
+    label: "{{ _seed.path }}"
+  vars:
+    seed_what: "{{ _seed.what }}"
+    seed_path: "{{ _seed.path }}"
+    seed_content: "{{ lookup('ansible.builtin.template', _seed.template) if _seed.template | default('') else '' }}"
+    seed_message: "Add {{ _seed.path }}"
+    seed_also: "{{ _seed.also | default([]) }}"
+    seed_instead_of: "{{ _seed.instead_of | default([]) }}"
+
 - name: "{{ repo_name }} | Settings"
   ansible.builtin.include_tasks: settings.yml
   when: _current is not none and not _s.archived

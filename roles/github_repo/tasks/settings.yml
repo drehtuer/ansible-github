@@ -61,6 +61,27 @@
     write_method: "{{ _s.dependabot_security_updates | ternary('PUT', 'DELETE') }}"
     write_url: "{{ _url }}/automated-security-fixes"
 
+# --- Private vulnerability reporting (public repos only) --------------------
+- name: "{{ repo_name }} | Read private vulnerability reporting"
+  ansible.builtin.uri:
+    url: "{{ _url }}/private-vulnerability-reporting"
+    headers: "{{ github_headers }}"
+  register: _pvr
+  check_mode: false
+  when: _s.visibility == 'public'
+
+- name: "{{ repo_name }} | Update private vulnerability reporting"
+  ansible.builtin.include_tasks: write.yml
+  when:
+    - _s.visibility == 'public'
+    - _pvr.json.enabled != _s.private_vulnerability_reporting
+  vars:
+    # Not "private_...": Ansible masks "private" in the output (a vault value).
+    write_what: vulnerability_reporting
+    write_changes: ["{{ _pvr.json.enabled }} -> {{ _s.private_vulnerability_reporting }}"]
+    write_method: "{{ _s.private_vulnerability_reporting | ternary('PUT', 'DELETE') }}"
+    write_url: "{{ _url }}/private-vulnerability-reporting"
+
 # --- Immutable releases -----------------------------------------------------
 - name: "{{ repo_name }} | Read immutable releases"
   ansible.builtin.uri:

@@ -55,8 +55,33 @@ my-new-repo:
 ```
 
 That's it — it gets the standard settings. Creation-only options:
-`gitignore_template`, `license_template`, `auto_init` (default `true`) and
-`template: {owner: ..., repository: ...}`.
+`gitignore_template`, `license_template`, `auto_init` (default `false`, see
+below) and `template: {owner: ..., repository: ...}`.
+
+### Seed files
+
+Every repository has a `README.adoc`, an `.editorconfig` and a `SECURITY.md`
+(`seed_files: true`, the list is `github_seed_files` in
+`roles/github_repo/defaults/main.yml`). A missing one is created, and never
+changed afterwards: the repository owns its content.
+
+- **A new repository** gets an empty `README.adoc` and `.editorconfig` and
+  the default `SECURITY.md` as its first commit, straight to the default
+  branch, before its ruleset requires pull requests. That is why `auto_init`
+  defaults to `false`: it would add GitHub's `README.md`.
+- **An existing repository** gets a pull request per missing file (or a
+  commit, where the default branch is unprotected).
+- **`README.adoc` next to a `README.md`** is not created: the run reports it,
+  and the README is converted by hand (`kramdoc README.md` is a start). The
+  profile repository keeps its `README.md`, the only name GitHub shows there.
+- **`SECURITY.md`** in `.github/` or `docs/` counts too; GitHub reads all
+  three. The default
+  ([template](roles/github_repo/templates/SECURITY.md.j2)) points public
+  repositories to GitHub's private vulnerability reporting, which
+  `private_vulnerability_reporting: true` switches on.
+
+`seed_files: false` leaves the files alone; a new repository then needs
+`auto_init: true`, or it starts out empty.
 
 ## The standard
 
@@ -66,7 +91,8 @@ That's it — it gets the standard settings. Creation-only options:
 | Features | issues and pull requests on; wiki, projects, discussions, sponsorships off |
 | Merging | merge commit + rebase allowed, squash off; auto-merge on; always suggest updating PR branches; delete head branch on merge |
 | Commit messages | PR title + PR body |
-| Security | Dependabot alerts + security updates; secret scanning + push protection (public) |
+| Security | Dependabot alerts + security updates; secret scanning + push protection, private vulnerability reporting (public) |
+| Files | `README.adoc`, `.editorconfig`, `SECURITY.md` created when missing ([seed files](#seed-files)) |
 | Releases | immutable releases on |
 | GitHub Pages | built by GitHub Actions (public repos only) |
 | Default branch ruleset `main` | PR required (0 approvals, stale approvals dismissed on new commits, conversations must be resolved, extra approval for unattributed changes); force pushes blocked; deletion blocked; merge methods follow the repo's merge settings |

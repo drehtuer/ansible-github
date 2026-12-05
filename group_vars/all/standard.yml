@@ -45,8 +45,19 @@ github_repo_standard:
   # List the repo in the profile README (public repos only).
   profile_readme: true
 
-  # Only used when the repository is created.
-  auto_init: true
+  # Files every repository has, created when missing and never changed
+  # afterwards (github_seed_files in roles/github_repo/defaults/main.yml):
+  # README.adoc and .editorconfig empty, SECURITY.md from a template. An
+  # existing README.md is reported rather than getting an empty README.adoc
+  # next to it. false = leave the files alone.
+  seed_files: true
+  # GitHub's "Report a vulnerability" button, which the SECURITY.md template
+  # points to (public repos only; private ones are left alone).
+  private_vulnerability_reporting: true
+
+  # Only used when the repository is created. auto_init would add GitHub's
+  # README.md; the seed files make the first commit instead.
+  auto_init: false
   gitignore_template: null
   license_template: null
   template: null                # {owner: ..., repository: ..., include_all_branches: false}
