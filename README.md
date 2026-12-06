@@ -138,6 +138,13 @@ on, `dependency-review` while `dependency_review` is on. They are added to
 reported by GitHub Actions, so a commit status from anything else (a token
 in a script) doesn't satisfy them. `branch_protection.require_managed_checks:
 false` leaves them out, e.g. for a repo whose checks are being repaired.
+
+A check is required only once its workflow file is on the default branch.
+Where the default branch takes changes through pull requests, a run that
+adds a workflow opens a pull request for it; the run after that pull
+request is merged makes its check required. Requiring it at once would
+deadlock: each of the run's file pull requests would wait for checks that
+only the others bring.
 The Claude review is never required: it costs tokens and can fail for
 reasons that have nothing to do with the change.
 

@@ -1,6 +1,6 @@
 - name: "{{ repo_name }} | {{ _kind }} | Find ruleset"
   ansible.builtin.set_fact:
-    _rs_want: "{{ _s | github_ruleset(_kind) }}"
+    _rs_want: "{{ _s | github_ruleset(_kind, _workflows_on_default) }}"
     _rs_id: "{{ _rulesets.json | github_ruleset_find(_s, _kind, github_ruleset_adopt_names) }}"
 
 - name: "{{ repo_name }} | {{ _kind }} | Read ruleset"

@@ -156,9 +156,11 @@ def github_settings(repo, name, standard, profiles):
         _check_keys(name + ".docs_check", merged["docs_check"], DOCS_CHECK_DEFAULTS)
         merged["docs_check"] = _merge(DOCS_CHECK_DEFAULTS, merged["docs_check"])
         paths = merged["docs_check"]["asciidoc"]
-        if not (isinstance(paths, list) and all(isinstance(p, str) and p and " " not in p for p in paths)):
+        # Not empty: `git ls-files --` with no pathspec lists every file.
+        if not (isinstance(paths, list) and paths
+                and all(isinstance(p, str) and p and " " not in p for p in paths)):
             raise AnsibleFilterError(
-                name + ": docs_check.asciidoc must be a list of git pathspecs without spaces")
+                name + ": docs_check.asciidoc must be a non-empty list of git pathspecs without spaces")
     elif merged["docs_check"] not in (None, False):
         raise AnsibleFilterError(name + ": docs_check must be null, false or a dict")
     if isinstance(merged["dependency_review"], dict):
@@ -340,22 +342,29 @@ MANAGED_CHECKS = (("prek", "prek"), ("betterleaks", "betterleaks"),
 GITHUB_ACTIONS_APP_ID = 15368
 
 
-def _required_checks(s):
+def _required_checks(s, workflows_on_default):
+    """A managed check is required only once its workflow file
+    (.github/workflows/<job>.yml) is on the default branch. Otherwise nothing
+    reports it on a pull request that doesn't add that file, and the
+    playbook's own pull requests, one per workflow file, would each wait for
+    a check only the other one brings: none of them could be merged."""
     bp = s["branch_protection"]
     checks = [{"context": c} for c in bp["required_status_checks"]]
     if bp["require_managed_checks"]:
         checks += [{"context": job, "integration_id": GITHUB_ACTIONS_APP_ID}
                    for key, job in MANAGED_CHECKS
-                   if isinstance(s[key], dict) and job not in bp["required_status_checks"]]
+                   if isinstance(s[key], dict) and job not in bp["required_status_checks"]
+                   and job + ".yml" in workflows_on_default]
     return checks
 
 
 RULESET_SECTIONS = {"branch": "branch_protection", "tag": "tag_protection"}
 
 
-def github_ruleset(s, kind):
+def github_ruleset(s, kind, workflows_on_default=()):
     """Desired ruleset body for kind 'branch' (default branch) or 'tag'
-    (releases), or None if it must not exist."""
+    (releases), or None if it must not exist. workflows_on_default: the file
+    names in .github/workflows/ on the default branch."""
     if kind == "branch":
         bp = s["branch_protection"]
         if not bp["enabled"]:
@@ -377,7 +386,7 @@ def github_ruleset(s, kind):
                 "require_last_push_approval": False,
                 "required_reviewers": [],
             }})
-        checks = _required_checks(s)
+        checks = _required_checks(s, workflows_on_default)
         if checks:
             rules.append({"type": "required_status_checks", "parameters": {
                 "required_status_checks": checks,

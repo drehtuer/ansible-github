@@ -256,6 +256,24 @@
       register: _rulesets
       check_mode: false
 
+    # A managed check becomes required only once its workflow is on the
+    # default branch (github_ruleset): this run's file pull requests come
+    # later and would otherwise block each other. The run after they are
+    # merged requires their checks.
+    - name: "{{ repo_name }} | Read workflows on the default branch"
+      ansible.builtin.uri:
+        url: "{{ _url }}/contents/.github/workflows?ref={{ _s.default_branch | urlencode }}"
+        headers: "{{ github_headers }}"
+        status_code: [200, 404]
+      register: _workflows
+      check_mode: false
+
+    - name: "{{ repo_name }} | Note the workflows on the default branch"
+      ansible.builtin.set_fact:
+        _workflows_on_default: >-
+          {{ _workflows.json | map(attribute='name') | list
+             if _workflows.status == 200 else [] }}
+
     - name: "{{ repo_name }} | Ruleset"
       ansible.builtin.include_tasks: ruleset.yml
       loop: [branch, tag]
