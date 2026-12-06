@@ -29,11 +29,10 @@ github_profiles:
                 alerts_threshold: errors
                 security_alerts_threshold: high_or_higher
 
-  # Every pull request gets an automated review by Claude. Workflows from
-  # forks only run after a maintainer approves them.
+  # Every pull request gets an automated review by Claude. Fork approval and
+  # collaborators-only pull requests come from the standard.
   claude-review:
     claude_review: {}
-    fork_pr_approval: all_external_contributors
 
   # The prek workflow runs the repo's .pre-commit-config.yaml (hygiene
   # checks) on every pull request and push to main.

@@ -15,6 +15,7 @@ PAGES_DEFAULTS = {
 }
 PAGES_ENVIRONMENT = "github-pages"
 TEMPLATE_KEYS = {"owner", "repository", "include_all_branches"}
+PULL_REQUEST_CREATION = ("all", "collaborators_only")
 FORK_PR_APPROVAL = (
     "first_time_contributors_new_to_github", "first_time_contributors",
     "all_external_contributors",
@@ -41,7 +42,10 @@ REPO_FIELDS = [
     "allow_auto_merge", "allow_update_branch", "delete_branch_on_merge",
     "merge_commit_title", "merge_commit_message",
     "squash_merge_commit_title", "squash_merge_commit_message",
+    "pull_request_creation_policy",
 ]
+# REPO_FIELDS where null means "not managed".
+UNMANAGED_IF_NULL = {"pull_request_creation_policy"}
 SECRET_SCANNING = ["secret_scanning", "secret_scanning_push_protection"]
 
 
@@ -137,6 +141,10 @@ def github_settings(repo, name, standard, profiles):
         _check_keys(name + ".betterleaks", merged["betterleaks"], BETTERLEAKS_DEFAULTS)
     elif merged["betterleaks"] not in (None, False):
         raise AnsibleFilterError(name + ": betterleaks must be null, false or a dict")
+    if merged["pull_request_creation_policy"] not in (None,) + PULL_REQUEST_CREATION:
+        raise AnsibleFilterError(
+            "%s: pull_request_creation_policy must be null or one of %s"
+            % (name, ", ".join(PULL_REQUEST_CREATION)))
     if merged["fork_pr_approval"] not in (None,) + FORK_PR_APPROVAL:
         raise AnsibleFilterError(
             "%s: fork_pr_approval must be null or one of %s" % (name, ", ".join(FORK_PR_APPROVAL)))
@@ -193,7 +201,7 @@ def github_repo_diff(s, current):
     if not s["rulesets_available"]:
         skip.add("allow_auto_merge")
     for key in REPO_FIELDS:
-        if key in skip:
+        if key in skip or (key in UNMANAGED_IF_NULL and s[key] is None):
             continue
         want, have = s[key], current.get(key)
         if isinstance(want, str) and have is None:

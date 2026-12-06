@@ -18,6 +18,11 @@ github_repo_standard:
   # Features
   has_issues: true
   has_pull_requests: true
+  # Who may open pull requests: all | collaborators_only | null (not managed).
+  # Collaborators are the people invited to the repo; Dependabot counts as
+  # one. Nobody else can open a pull request, so nobody else gets a workflow
+  # of their own to run against the repo or the Claude review to read.
+  pull_request_creation_policy: collaborators_only
   has_wiki: false
   has_projects: false
   has_discussions: false
@@ -111,7 +116,9 @@ github_repo_standard:
   #   null = not managed
   #   first_time_contributors_new_to_github | first_time_contributors
   #   | all_external_contributors (nothing from a fork runs without approval)
-  fork_pr_approval: null
+  # With pull_request_creation_policy collaborators_only a fork PR comes from
+  # a collaborator; this still holds if that policy is ever relaxed.
+  fork_pr_approval: all_external_contributors
 
   # Rulesets need a public repo on GitHub Free. null = auto (public only).
   rulesets_available: null

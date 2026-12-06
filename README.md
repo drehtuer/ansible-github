@@ -89,6 +89,7 @@ changed afterwards: the repository owns its content.
 | --- | --- |
 | Visibility | public |
 | Features | issues and pull requests on; wiki, projects, discussions, sponsorships off |
+| Who may open PRs | collaborators only; workflows from forks need approval (public) ([why](#who-may-open-pull-requests)) |
 | Merging | merge commit + rebase allowed, squash off; auto-merge on; always suggest updating PR branches; delete head branch on merge |
 | Commit messages | PR title + PR body |
 | Security | Dependabot alerts + security updates; secret scanning + push protection, private vulnerability reporting (public) |
@@ -190,13 +191,8 @@ model (Opus 5.5) or the model's default effort (`medium`). The workflow file onl
 branch must contain it too. `claude_review: false` removes the workflow file
 (the secret is kept).
 
-The profile also sets `fork_pr_approval: all_external_contributors`: workflows
-from fork pull requests only run after you approve them. Fork PRs never get the
-token anyway, because GitHub withholds secrets from them. Write access is what
-matters: anyone who can push a branch can change the workflow in their PR and
-read the secret. Other values: `first_time_contributors` (GitHub's default),
-`first_time_contributors_new_to_github`, or `null` to leave it unmanaged. Public
-repos only.
+Who may open a pull request, and so start the review, is set by the standard:
+see [Who may open pull requests](#who-may-open-pull-requests).
 
 **One notification when there are findings, none when there are none.** Claude
 posts nothing itself: the `review` job runs the plugin without `--comment`,
@@ -214,11 +210,40 @@ settings, not here.
 
 The review uses the workflow's `GITHUB_TOKEN`, so comments come from
 `github-actions[bot]` and the Claude GitHub App is not needed. It is skipped for
-drafts, for fork PRs (they get no secrets) and for bot PRs (Renovate,
-Dependabot). A new push cancels the review still running for the previous
+drafts, for fork PRs (they get no secrets), for bot PRs (Renovate,
+Dependabot) and for authors who are neither the owner nor a collaborator; the
+action checks write access on its own as well. Comments are the one thing
+anybody can still add to a public pull request, and the review reads them, so
+the workflow sets `CLAUDE_CODE_SUBPROCESS_ENV_SCRUB: "1"`: the commands Claude
+runs don't see the Claude token or the runner's secrets, so a prompt hidden in
+a comment cannot send them anywhere. A new push cancels the review still running for the previous
 one. Don't let Renovate update the
 action versions in the generated file, because the next run reverts them.
 Update them in the template instead.
+
+## Who may open pull requests
+
+A workflow in a pull request runs the pull request's version of the
+workflow. Whoever can open one can change what CI runs, and with secrets in
+reach (the Claude token) that is what has to be limited. The standard does it
+in three places:
+
+- `pull_request_creation_policy: collaborators_only` (GitHub's "Pull requests:
+  collaborators only"): only people invited to the repo can open a pull
+  request. Everyone else can still read, comment and open issues. Dependabot
+  counts as a collaborator. `all` lets anyone open one; `null` leaves the
+  setting alone.
+- `fork_pr_approval: all_external_contributors`: should the policy ever be
+  relaxed, a workflow from a fork only runs after you approve it. Fork pull
+  requests get no secrets either way. Other values: `first_time_contributors`
+  (GitHub's default), `first_time_contributors_new_to_github`, or `null` to
+  leave it unmanaged. Public repos only.
+- The [Claude review](#automated-claude-review) runs only for the owner and
+  collaborators, and keeps its token out of the commands Claude runs.
+
+Write access is still the boundary: a collaborator who can push a branch can
+change a workflow and read a secret. Invite only people you would give the
+token to.
 
 ## Repository hygiene with prek
 

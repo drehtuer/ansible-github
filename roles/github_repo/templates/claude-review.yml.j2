@@ -24,11 +24,15 @@ jobs:
   # with findings, and none when there are no findings.
   review:
     # Skipped (not failed) for drafts, for PRs from forks (they get no
-    # secrets) and for bot PRs such as Renovate and Dependabot.
+    # secrets), for bot PRs such as Renovate and Dependabot, and for authors
+    # who are not the owner or a collaborator. The action checks write
+    # access itself too.
     if: >-
       !github.event.pull_request.draft
       && github.event.pull_request.head.repo.full_name == github.repository
       && github.event.pull_request.user.type != 'Bot'
+      && contains(fromJSON('["OWNER", "MEMBER", "COLLABORATOR"]'),
+      github.event.pull_request.author_association)
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -100,8 +104,12 @@ jobs:
             could not decide from the diff, the pull request description
             and the repository, and a reviewer would need answered. Not
             issues restated as questions. Empty when there are none."}}}'
-{% if _s.claude_review.model or _s.claude_review.effort %}
         env:
+          # Anyone can comment on a public pull request, and the review reads
+          # the comments. Keeps the Claude token and the runner's secrets out
+          # of the commands Claude runs, so a prompt in a comment cannot send
+          # them anywhere.
+          CLAUDE_CODE_SUBPROCESS_ENV_SCRUB: "1"
 {% if _s.claude_review.model %}
           # The plugin asks for haiku, sonnet and opus subagents by name;
           # FORCE runs them on this model too.
@@ -111,7 +119,6 @@ jobs:
 {% if _s.claude_review.effort %}
           # Wins over every other effort setting, subagents included.
           CLAUDE_CODE_EFFORT_LEVEL: {{ _s.claude_review.effort }}
-{% endif %}
 {% endif %}
 {% raw %}
 
