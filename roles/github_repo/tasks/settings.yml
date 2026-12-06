@@ -389,3 +389,36 @@
     file_present: "{{ _s.docs_check is mapping }}"
     file_content: "{{ lookup('ansible.builtin.template', 'docs-check.yml.j2') if _s.docs_check is mapping else '' }}"
     file_message: "{{ (_s.docs_check is mapping) | ternary('Add', 'Remove') }} the docs check"
+
+# --- Dependency review (public repos only) ----------------------------------
+- name: "{{ repo_name }} | dependency-review workflow"
+  ansible.builtin.include_tasks: file.yml
+  when: _s.dependency_review is not none
+  vars:
+    file_what: dependency-review
+    file_path: .github/workflows/dependency-review.yml
+    file_present: "{{ _s.dependency_review is mapping }}"
+    file_content: "{{ lookup('ansible.builtin.template', 'dependency-review.yml.j2') if _s.dependency_review is mapping else '' }}"
+    file_message: "{{ (_s.dependency_review is mapping) | ternary('Add', 'Remove') }} the dependency review"
+
+# --- CodeQL default setup (public repos only) -------------------------------
+- name: "{{ repo_name }} | Read CodeQL default setup"
+  ansible.builtin.uri:
+    url: "{{ _url }}/code-scanning/default-setup"
+    headers: "{{ github_headers }}"
+  register: _codeql
+  check_mode: false
+  when: _s.code_scanning_default_setup is not none
+
+- name: "{{ repo_name }} | Update CodeQL default setup"
+  ansible.builtin.include_tasks: write.yml
+  when:
+    - _s.code_scanning_default_setup is not none
+    - (_codeql.json.state == 'configured') != _s.code_scanning_default_setup
+  vars:
+    _want: "{{ _s.code_scanning_default_setup | ternary('configured', 'not-configured') }}"
+    write_what: codeql_default_setup
+    write_changes: ["{{ _codeql.json.state }} -> {{ _want }}"]
+    write_method: PATCH
+    write_url: "{{ _url }}/code-scanning/default-setup"
+    write_body: {state: "{{ _want }}"}

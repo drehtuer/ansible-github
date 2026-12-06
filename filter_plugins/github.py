@@ -33,6 +33,11 @@ CLAUDE_REVIEW_DEFAULTS = {
 CLAUDE_EFFORTS = ("low", "medium", "high", "xhigh", "max")
 PREK_DEFAULTS = {}      # no options yet: {} keeps the workflow as templated
 BETTERLEAKS_DEFAULTS = {}  # no options yet: {} keeps the workflow as templated
+DEPENDENCY_REVIEW_DEFAULTS = {
+    # Lowest advisory severity that fails the pull request.
+    "fail_on_severity": "moderate",
+}
+SEVERITIES = ("low", "moderate", "high", "critical")
 DOCS_CHECK_DEFAULTS = {
     # git pathspecs of the AsciiDoc files to render on their own; the
     # default is the ones at the top level (README.adoc, ...). Not Antora
@@ -156,6 +161,17 @@ def github_settings(repo, name, standard, profiles):
                 name + ": docs_check.asciidoc must be a list of git pathspecs without spaces")
     elif merged["docs_check"] not in (None, False):
         raise AnsibleFilterError(name + ": docs_check must be null, false or a dict")
+    if isinstance(merged["dependency_review"], dict):
+        _check_keys(name + ".dependency_review", merged["dependency_review"], DEPENDENCY_REVIEW_DEFAULTS)
+        merged["dependency_review"] = _merge(DEPENDENCY_REVIEW_DEFAULTS, merged["dependency_review"])
+        if merged["dependency_review"]["fail_on_severity"] not in SEVERITIES:
+            raise AnsibleFilterError(
+                "%s: dependency_review.fail_on_severity must be one of %s"
+                % (name, ", ".join(SEVERITIES)))
+    elif merged["dependency_review"] not in (None, False):
+        raise AnsibleFilterError(name + ": dependency_review must be null, false or a dict")
+    if merged["code_scanning_default_setup"] not in (None, True, False):
+        raise AnsibleFilterError(name + ": code_scanning_default_setup must be null, true or false")
     if merged["pull_request_creation_policy"] not in (None,) + PULL_REQUEST_CREATION:
         raise AnsibleFilterError(
             "%s: pull_request_creation_policy must be null or one of %s"
@@ -170,10 +186,14 @@ def github_settings(repo, name, standard, profiles):
 
     if merged["rulesets_available"] is None:
         merged["rulesets_available"] = merged["visibility"] == "public"
-    # Pages and fork approval are only managed on public repositories.
+    # Pages, fork approval, CodeQL and dependency review are only managed on
+    # public repositories (the last two need GitHub Advanced Security on
+    # private ones).
     if merged["visibility"] == "private":
         merged["pages"] = None
         merged["fork_pr_approval"] = None
+        merged["code_scanning_default_setup"] = None
+        merged["dependency_review"] = None
     merged["tag_protection"]["patterns"] = [
         p if p.startswith(("refs/", "~")) else "refs/tags/" + p
         for p in merged["tag_protection"]["patterns"]]
@@ -315,7 +335,8 @@ def _merge_methods(s):
 # report them (its app id), so a status posted by anything else, a token in a
 # script for instance, doesn't count.
 MANAGED_CHECKS = (("prek", "prek"), ("betterleaks", "betterleaks"),
-                  ("docs_check", "docs-check"))
+                  ("docs_check", "docs-check"),
+                  ("dependency_review", "dependency-review"))
 GITHUB_ACTIONS_APP_ID = 15368
 
 

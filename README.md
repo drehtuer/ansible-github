@@ -14,7 +14,7 @@ differences.
 | `group_vars/all/vault.yml` | The private repositories. **Encrypted** with `ansible-vault`, so their names stay private. |
 | `group_vars/all/vault_claude.yml` | The Claude Code OAuth token for the Claude review. **Encrypted.** |
 | `roles/github_repo/tasks/` | What a "standard repo" is made of: settings, topics, Dependabot, immutable releases, Pages, rulesets, Claude review, prek, betterleaks. |
-| `roles/github_repo/templates/` | Files the playbook keeps in repos (the Claude review, prek, betterleaks and docs-check workflows). |
+| `roles/github_repo/templates/` | Files the playbook keeps in repos (the Claude review, prek, betterleaks, docs-check and dependency-review workflows). |
 | `roles/github_profile_readme/` | Writes the repository table (badges for latest release, open issues, PRs, build status) into the profile README (`<owner>/<owner>`). |
 | `filter_plugins/github.py` | Merging and validating settings, comparing them with GitHub. |
 | `github.yml` | The playbook. |
@@ -92,11 +92,11 @@ changed afterwards: the repository owns its content.
 | Who may open PRs | collaborators only; workflows from forks need approval (public) ([why](#who-may-open-pull-requests)) |
 | Merging | merge commit + rebase allowed, squash off; auto-merge on; always suggest updating PR branches; delete head branch on merge |
 | Commit messages | PR title + PR body |
-| Security | Dependabot alerts + security updates; secret scanning + push protection, private vulnerability reporting (public) |
+| Security | Dependabot alerts + security updates; secret scanning + push protection, private vulnerability reporting, CodeQL default setup, dependency review (public) |
 | Files | `README.adoc`, `.editorconfig`, `SECURITY.md` created when missing ([seed files](#seed-files)) |
 | Releases | immutable releases on |
 | GitHub Pages | built by GitHub Actions (public repos only) |
-| Default branch ruleset `main` | PR required (0 approvals, stale approvals dismissed on new commits, conversations must be resolved, extra approval for unattributed changes); the checks of the managed workflows (`prek`, `betterleaks`, `docs-check`) must pass; force pushes blocked; deletion blocked; merge methods follow the repo's merge settings |
+| Default branch ruleset `main` | PR required (0 approvals, stale approvals dismissed on new commits, conversations must be resolved, extra approval for unattributed changes); the checks of the managed workflows (`prek`, `betterleaks`, `docs-check`, `dependency-review`) must pass; force pushes blocked; deletion blocked; merge methods follow the repo's merge settings |
 | Tag ruleset `releases` | tags matching `v*` can't be deleted or force-pushed |
 
 ## Profiles and overrides
@@ -133,7 +133,7 @@ as the GitHub API returns them, so any rule type can be used.
 A pull request into the default branch can only be merged once the checks
 of the managed workflows have passed: `prek` while `prek` is on,
 `betterleaks` while `betterleaks` is on, `docs-check` while `docs_check` is
-on. They are added to
+on, `dependency-review` while `dependency_review` is on. They are added to
 `branch_protection.required_status_checks` by themselves and must be
 reported by GitHub Actions, so a commit status from anything else (a token
 in a script) doesn't satisfy them. `branch_protection.require_managed_checks:
@@ -352,6 +352,29 @@ github_repos:
 
 `docs_check: false` removes the workflow. ansible-drehtuer and
 ansible-workstation use it, for the same reason as `prek: false`.
+
+## Code scanning and dependency review
+
+Two checks GitHub offers for free on public repos (private ones would need
+GitHub Advanced Security, so they are left out there):
+
+- **CodeQL default setup** (`code_scanning_default_setup: true`): GitHub
+  picks the languages (Kotlin, Python, JavaScript, the workflows
+  themselves, ...) and scans every push and pull request; alerts are in the
+  repo's Security tab. A repo with its own CodeQL workflow (dInfinityApp,
+  NextAlarmApp, ShotgunApp, NextGalleryApp) sets `null`, because GitHub
+  doesn't run both. `false` turns default setup off. The `codeql` profile
+  goes further and makes a merge wait for the results.
+- **Dependency review** (`dependency_review: {}`): every repo gets
+  `.github/workflows/dependency-review.yml`, rendered from
+  `roles/github_repo/templates/dependency-review.yml.j2`. A pull request that
+  adds or updates a dependency with a known vulnerability of
+  `fail_on_severity` (default `moderate`) or worse fails, and the check is
+  required. It goes by GitHub's dependency graph: a Gradle build is only
+  covered when the repo submits its dependencies
+  (`gradle/actions/dependency-submission`, as NextGalleryApp and NextAlarmApp
+  do). `null` leaves a repo with its own dependency review alone
+  (NextGalleryApp); `false` removes the workflow.
 
 ## Keeping the templates current
 

@@ -56,6 +56,9 @@ github_repos:
   # Android apps
 
   ShotgunApp:
+    # Its own CodeQL workflow (codeql.yml); GitHub doesn't run default setup
+    # next to it.
+    code_scanning_default_setup: null
     profiles: [homepage, codeql, claude-review, prek]
     description: Android app to pick a starting player, teams, or player order
     topics: [android, boardgame, choices, ai-coding]
@@ -63,16 +66,26 @@ github_repos:
       required_status_checks: [Build, Unit tests, Static analysis]
 
   dInfinityApp:
+    # Its own CodeQL workflow (codeql.yml); GitHub doesn't run default setup
+    # next to it.
+    code_scanning_default_setup: null
     profiles: [homepage, claude-review, prek]
     description: A dice roller for Android
     topics: [boardgame, dice, dice-roller, tabletop, android, ai-coding, 3d-rendering, physics-simulation]
 
   NextGalleryApp:
+    # security.yml has its own CodeQL, Gradle dependency submission and
+    # dependency review.
+    code_scanning_default_setup: null
+    dependency_review: null
     profiles: [homepage, claude-review, prek]
     description: Gallery app for Android
     topics: [ai-coding, android, gallery-viewer, nextcloud, osm]
 
   NextAlarmApp:
+    # Its own CodeQL workflow (codeql.yml); GitHub doesn't run default setup
+    # next to it.
+    code_scanning_default_setup: null
     profiles: [homepage, claude-review, prek]
     description: An alarm clock for Android that takes alarms from calendar entries
     topics: [ai-coding, alarm-clock, android, calendar]

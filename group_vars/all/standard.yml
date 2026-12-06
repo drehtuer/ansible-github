@@ -121,6 +121,22 @@ github_repo_standard:
   #           their docs some other way, e.g. from `invoke lint`)
   docs_check: {}
 
+  # .github/workflows/dependency-review.yml: a pull request that adds a
+  # dependency with a known vulnerability fails. Public repos only (private
+  # ones need GitHub Advanced Security); ignored for private ones.
+  #   {}    = manage the workflow; options:
+  #           fail_on_severity: low | moderate (default) | high | critical
+  #   null  = not managed (e.g. the repo has its own dependency review)
+  #   false = make sure the workflow file is gone
+  dependency_review: {}
+
+  # CodeQL default setup ("Code scanning: default"): GitHub picks the
+  # languages and scans every push and pull request. Public repos only.
+  #   true  = configured   false = not configured
+  #   null  = not managed (a repo with its own CodeQL workflow: GitHub
+  #           doesn't run both)
+  code_scanning_default_setup: true
+
   # "Approval for running fork pull request workflows from contributors".
   # Public repos only; ignored for private ones.
   #   null = not managed
