@@ -111,6 +111,16 @@ github_repo_standard:
   #           other way, e.g. from `invoke lint`)
   betterleaks: {}
 
+  # .github/workflows/docs-check.yml: the AsciiDoc files render without
+  # warnings and openspec/ is valid, in the BuildContainers docs image.
+  #   {}    = manage the workflow; options:
+  #           asciidoc: git pathspecs of the AsciiDoc files to render
+  #                     (default [":(glob)*.adoc"], the top-level ones)
+  #   null  = not managed
+  #   false = make sure the workflow file is gone (for repos that check
+  #           their docs some other way, e.g. from `invoke lint`)
+  docs_check: {}
+
   # "Approval for running fork pull request workflows from contributors".
   # Public repos only; ignored for private ones.
   #   null = not managed

@@ -378,3 +378,14 @@
     file_present: "{{ _s.betterleaks is mapping }}"
     file_content: "{{ lookup('ansible.builtin.template', 'betterleaks.yml.j2') if _s.betterleaks is mapping else '' }}"
     file_message: "{{ (_s.betterleaks is mapping) | ternary('Add', 'Remove') }} the betterleaks secret scan"
+
+# --- Docs check -------------------------------------------------------------
+- name: "{{ repo_name }} | docs-check workflow"
+  ansible.builtin.include_tasks: file.yml
+  when: _s.docs_check is not none
+  vars:
+    file_what: docs-check
+    file_path: .github/workflows/docs-check.yml
+    file_present: "{{ _s.docs_check is mapping }}"
+    file_content: "{{ lookup('ansible.builtin.template', 'docs-check.yml.j2') if _s.docs_check is mapping else '' }}"
+    file_message: "{{ (_s.docs_check is mapping) | ternary('Add', 'Remove') }} the docs check"

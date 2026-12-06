@@ -14,7 +14,7 @@ differences.
 | `group_vars/all/vault.yml` | The private repositories. **Encrypted** with `ansible-vault`, so their names stay private. |
 | `group_vars/all/vault_claude.yml` | The Claude Code OAuth token for the Claude review. **Encrypted.** |
 | `roles/github_repo/tasks/` | What a "standard repo" is made of: settings, topics, Dependabot, immutable releases, Pages, rulesets, Claude review, prek, betterleaks. |
-| `roles/github_repo/templates/` | Files the playbook keeps in repos (the Claude review, prek and betterleaks workflows). |
+| `roles/github_repo/templates/` | Files the playbook keeps in repos (the Claude review, prek, betterleaks and docs-check workflows). |
 | `roles/github_profile_readme/` | Writes the repository table (badges for latest release, open issues, PRs, build status) into the profile README (`<owner>/<owner>`). |
 | `filter_plugins/github.py` | Merging and validating settings, comparing them with GitHub. |
 | `github.yml` | The playbook. |
@@ -96,7 +96,7 @@ changed afterwards: the repository owns its content.
 | Files | `README.adoc`, `.editorconfig`, `SECURITY.md` created when missing ([seed files](#seed-files)) |
 | Releases | immutable releases on |
 | GitHub Pages | built by GitHub Actions (public repos only) |
-| Default branch ruleset `main` | PR required (0 approvals, stale approvals dismissed on new commits, conversations must be resolved, extra approval for unattributed changes); the checks of the managed workflows (`prek`, `betterleaks`) must pass; force pushes blocked; deletion blocked; merge methods follow the repo's merge settings |
+| Default branch ruleset `main` | PR required (0 approvals, stale approvals dismissed on new commits, conversations must be resolved, extra approval for unattributed changes); the checks of the managed workflows (`prek`, `betterleaks`, `docs-check`) must pass; force pushes blocked; deletion blocked; merge methods follow the repo's merge settings |
 | Tag ruleset `releases` | tags matching `v*` can't be deleted or force-pushed |
 
 ## Profiles and overrides
@@ -132,7 +132,8 @@ as the GitHub API returns them, so any rule type can be used.
 
 A pull request into the default branch can only be merged once the checks
 of the managed workflows have passed: `prek` while `prek` is on,
-`betterleaks` while `betterleaks` is on. They are added to
+`betterleaks` while `betterleaks` is on, `docs-check` while `docs_check` is
+on. They are added to
 `branch_protection.required_status_checks` by themselves and must be
 reported by GitHub Actions, so a commit status from anything else (a token
 in a script) doesn't satisfy them. `branch_protection.require_managed_checks:
@@ -319,6 +320,37 @@ it is named, so the workflow passes it with `--config`. Locally the
 BuildContainers images have the same binary: `betterleaks git . --redact -v`.
 
 `betterleaks: false` removes the workflow. ansible-drehtuer and
+ansible-workstation use it, for the same reason as `prek: false`.
+
+## Documentation checks
+
+The documentation is AsciiDoc, the requirements and decisions are
+[OpenSpec](https://github.com/Fission-AI/OpenSpec) under `openspec/`. Every
+repo gets `.github/workflows/docs-check.yml`, rendered from
+`roles/github_repo/templates/docs-check.yml.j2` (standard `docs_check: {}`).
+It runs in the BuildContainers `docs` image, pinned by digest, on every pull
+request and push to `main`:
+
+- **AsciiDoc**: every file matched by `docs_check.asciidoc` (git pathspecs,
+  default `[":(glob)*.adoc"]`: the top-level ones such as `README.adoc`)
+  renders with `asciidoctor --failure-level WARN`, so a broken include, a
+  missing attribute or a malformed table fails the job.
+- **OpenSpec**: `openspec validate --all --strict` when the repo has an
+  `openspec/` directory.
+
+Antora pages are not rendered on their own, because they need the site's
+attributes and xrefs. A repo that builds a site keeps its own workflow for
+that (podsiloApp's `docs.yml`, hence the different file name here). To check
+more files, list them:
+
+```yaml
+github_repos:
+  NextRssApp:
+    docs_check:
+      asciidoc: [":(glob)*.adoc", "docs/*.adoc"]
+```
+
+`docs_check: false` removes the workflow. ansible-drehtuer and
 ansible-workstation use it, for the same reason as `prek: false`.
 
 ## Keeping the templates current

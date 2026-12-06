@@ -33,6 +33,12 @@ CLAUDE_REVIEW_DEFAULTS = {
 CLAUDE_EFFORTS = ("low", "medium", "high", "xhigh", "max")
 PREK_DEFAULTS = {}      # no options yet: {} keeps the workflow as templated
 BETTERLEAKS_DEFAULTS = {}  # no options yet: {} keeps the workflow as templated
+DOCS_CHECK_DEFAULTS = {
+    # git pathspecs of the AsciiDoc files to render on their own; the
+    # default is the ones at the top level (README.adoc, ...). Not Antora
+    # pages: they need the site's attributes and xrefs.
+    "asciidoc": [":(glob)*.adoc"],
+}
 
 # Settings sent with PATCH /repos/{owner}/{repo}; key names match the API.
 REPO_FIELDS = [
@@ -141,6 +147,15 @@ def github_settings(repo, name, standard, profiles):
         _check_keys(name + ".betterleaks", merged["betterleaks"], BETTERLEAKS_DEFAULTS)
     elif merged["betterleaks"] not in (None, False):
         raise AnsibleFilterError(name + ": betterleaks must be null, false or a dict")
+    if isinstance(merged["docs_check"], dict):
+        _check_keys(name + ".docs_check", merged["docs_check"], DOCS_CHECK_DEFAULTS)
+        merged["docs_check"] = _merge(DOCS_CHECK_DEFAULTS, merged["docs_check"])
+        paths = merged["docs_check"]["asciidoc"]
+        if not (isinstance(paths, list) and all(isinstance(p, str) and p and " " not in p for p in paths)):
+            raise AnsibleFilterError(
+                name + ": docs_check.asciidoc must be a list of git pathspecs without spaces")
+    elif merged["docs_check"] not in (None, False):
+        raise AnsibleFilterError(name + ": docs_check must be null, false or a dict")
     if merged["pull_request_creation_policy"] not in (None,) + PULL_REQUEST_CREATION:
         raise AnsibleFilterError(
             "%s: pull_request_creation_policy must be null or one of %s"
@@ -299,7 +314,8 @@ def _merge_methods(s):
 # the default branch while the workflow is managed. Only GitHub Actions may
 # report them (its app id), so a status posted by anything else, a token in a
 # script for instance, doesn't count.
-MANAGED_CHECKS = (("prek", "prek"), ("betterleaks", "betterleaks"))
+MANAGED_CHECKS = (("prek", "prek"), ("betterleaks", "betterleaks"),
+                  ("docs_check", "docs-check"))
 GITHUB_ACTIONS_APP_ID = 15368
 
 

@@ -109,19 +109,23 @@ github_repos:
 
   ansible-drehtuer:
     profiles: [homepage, claude-review]
-    # prek and the secret scan run from `invoke lint` (its CLAUDE.adoc rules
-    # out CI-only commands), so there must be no separate workflows for them.
+    # prek, the secret scan and the docs checks run from `invoke lint` (its
+    # CLAUDE.adoc rules out CI-only commands), so there must be no separate
+    # workflows for them.
     prek: false
     betterleaks: false
+    docs_check: false
     description: Ansible configuration for the domains drehtuer.de and drehtuer.net
     topics: [ansible, server, setup, ai-coding]
 
   ansible-workstation:
     profiles: [homepage, claude-review]
-    # prek and the secret scan run from `invoke lint` (its CLAUDE.adoc rules
-    # out CI-only commands), so there must be no separate workflows for them.
+    # prek, the secret scan and the docs checks run from `invoke lint` (its
+    # CLAUDE.adoc rules out CI-only commands), so there must be no separate
+    # workflows for them.
     prek: false
     betterleaks: false
+    docs_check: false
     description: Ansible provisioning for a personal WSL workstation (Ubuntu 24.04 / 26.04).
     topics: [ansible, dotfiles, setup, ai-coding]
 
