@@ -294,6 +294,25 @@ def _merge_methods(s):
                             ("rebase", s["allow_rebase_merge"])) if on]
 
 
+# The checks of the workflows this playbook manages: the setting that turns
+# the workflow on, and the job name GitHub reports as the check. Required on
+# the default branch while the workflow is managed. Only GitHub Actions may
+# report them (its app id), so a status posted by anything else, a token in a
+# script for instance, doesn't count.
+MANAGED_CHECKS = (("prek", "prek"), ("betterleaks", "betterleaks"))
+GITHUB_ACTIONS_APP_ID = 15368
+
+
+def _required_checks(s):
+    bp = s["branch_protection"]
+    checks = [{"context": c} for c in bp["required_status_checks"]]
+    if bp["require_managed_checks"]:
+        checks += [{"context": job, "integration_id": GITHUB_ACTIONS_APP_ID}
+                   for key, job in MANAGED_CHECKS
+                   if isinstance(s[key], dict) and job not in bp["required_status_checks"]]
+    return checks
+
+
 RULESET_SECTIONS = {"branch": "branch_protection", "tag": "tag_protection"}
 
 
@@ -321,9 +340,10 @@ def github_ruleset(s, kind):
                 "require_last_push_approval": False,
                 "required_reviewers": [],
             }})
-        if bp["required_status_checks"]:
+        checks = _required_checks(s)
+        if checks:
             rules.append({"type": "required_status_checks", "parameters": {
-                "required_status_checks": [{"context": c} for c in bp["required_status_checks"]],
+                "required_status_checks": checks,
                 "strict_required_status_checks_policy": False,
                 "do_not_enforce_on_create": False,
             }})

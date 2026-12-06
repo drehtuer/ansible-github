@@ -135,6 +135,9 @@ github_repo_standard:
     required_review_thread_resolution: true  # "Require conversation resolution before merging"
     require_extra_approval_for_unattributed_changes: true
     required_status_checks: []    # check names, e.g. ["Build", "Unit tests"]
+    # Also require the checks of the managed workflows (prek, betterleaks)
+    # while they are on, reported by GitHub Actions only.
+    require_managed_checks: true
     required_linear_history: false
     extra_rules: []               # raw ruleset rules as in the GitHub API, appended as-is
 

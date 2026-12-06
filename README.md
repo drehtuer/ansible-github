@@ -96,7 +96,7 @@ changed afterwards: the repository owns its content.
 | Files | `README.adoc`, `.editorconfig`, `SECURITY.md` created when missing ([seed files](#seed-files)) |
 | Releases | immutable releases on |
 | GitHub Pages | built by GitHub Actions (public repos only) |
-| Default branch ruleset `main` | PR required (0 approvals, stale approvals dismissed on new commits, conversations must be resolved, extra approval for unattributed changes); force pushes blocked; deletion blocked; merge methods follow the repo's merge settings |
+| Default branch ruleset `main` | PR required (0 approvals, stale approvals dismissed on new commits, conversations must be resolved, extra approval for unattributed changes); the checks of the managed workflows (`prek`, `betterleaks`) must pass; force pushes blocked; deletion blocked; merge methods follow the repo's merge settings |
 | Tag ruleset `releases` | tags matching `v*` can't be deleted or force-pushed |
 
 ## Profiles and overrides
@@ -127,6 +127,21 @@ Any setting from the standard can be overridden in a profile or a repo, e.g.
 `has_wiki: true`, `allow_squash_merge: true`, `tag_protection: {enabled: false}`.
 `branch_protection.extra_rules` takes raw [ruleset rules](https://docs.github.com/en/rest/repos/rules)
 as the GitHub API returns them, so any rule type can be used.
+
+### Required checks
+
+A pull request into the default branch can only be merged once the checks
+of the managed workflows have passed: `prek` while `prek` is on,
+`betterleaks` while `betterleaks` is on. They are added to
+`branch_protection.required_status_checks` by themselves and must be
+reported by GitHub Actions, so a commit status from anything else (a token
+in a script) doesn't satisfy them. `branch_protection.require_managed_checks:
+false` leaves them out, e.g. for a repo whose checks are being repaired.
+The Claude review is never required: it costs tokens and can fail for
+reasons that have nothing to do with the change.
+
+Like the rest of the ruleset this needs a public repo on GitHub Free:
+private repos get the workflows, but nothing blocks a merge there.
 
 GitHub Pages: every public repo gets an Actions-based site (`pages: {}`). A site
 stays empty until the repo has a workflow that deploys it
