@@ -29,11 +29,10 @@ github_profiles:
                 alerts_threshold: errors
                 security_alerts_threshold: high_or_higher
 
-  # Every pull request gets an automated review by Claude. Workflows from
-  # forks only run after a maintainer approves them.
+  # Every pull request gets an automated review by Claude. Fork approval and
+  # collaborators-only pull requests come from the standard.
   claude-review:
     claude_review: {}
-    fork_pr_approval: all_external_contributors
 
   # The prek workflow runs the repo's .pre-commit-config.yaml (hygiene
   # checks) on every pull request and push to main.
@@ -57,6 +56,9 @@ github_repos:
   # Android apps
 
   ShotgunApp:
+    # Its own CodeQL workflow (codeql.yml); GitHub doesn't run default setup
+    # next to it.
+    code_scanning_default_setup: null
     profiles: [homepage, codeql, claude-review, prek]
     description: Android app to pick a starting player, teams, or player order
     topics: [android, boardgame, choices, ai-coding]
@@ -64,16 +66,26 @@ github_repos:
       required_status_checks: [Build, Unit tests, Static analysis]
 
   dInfinityApp:
+    # Its own CodeQL workflow (codeql.yml); GitHub doesn't run default setup
+    # next to it.
+    code_scanning_default_setup: null
     profiles: [homepage, claude-review, prek]
     description: A dice roller for Android
     topics: [boardgame, dice, dice-roller, tabletop, android, ai-coding, 3d-rendering, physics-simulation]
 
   NextGalleryApp:
+    # security.yml has its own CodeQL, Gradle dependency submission and
+    # dependency review.
+    code_scanning_default_setup: null
+    dependency_review: null
     profiles: [homepage, claude-review, prek]
     description: Gallery app for Android
     topics: [ai-coding, android, gallery-viewer, nextcloud, osm]
 
   NextAlarmApp:
+    # Its own CodeQL workflow (codeql.yml); GitHub doesn't run default setup
+    # next to it.
+    code_scanning_default_setup: null
     profiles: [homepage, claude-review, prek]
     description: An alarm clock for Android that takes alarms from calendar entries
     topics: [ai-coding, alarm-clock, android, calendar]
@@ -110,19 +122,23 @@ github_repos:
 
   ansible-drehtuer:
     profiles: [homepage, claude-review]
-    # prek and the secret scan run from `invoke lint` (its CLAUDE.adoc rules
-    # out CI-only commands), so there must be no separate workflows for them.
+    # prek, the secret scan and the docs checks run from `invoke lint` (its
+    # CLAUDE.adoc rules out CI-only commands), so there must be no separate
+    # workflows for them.
     prek: false
     betterleaks: false
+    docs_check: false
     description: Ansible configuration for the domains drehtuer.de and drehtuer.net
     topics: [ansible, server, setup, ai-coding]
 
   ansible-workstation:
     profiles: [homepage, claude-review]
-    # prek and the secret scan run from `invoke lint` (its CLAUDE.adoc rules
-    # out CI-only commands), so there must be no separate workflows for them.
+    # prek, the secret scan and the docs checks run from `invoke lint` (its
+    # CLAUDE.adoc rules out CI-only commands), so there must be no separate
+    # workflows for them.
     prek: false
     betterleaks: false
+    docs_check: false
     description: Ansible provisioning for a personal WSL workstation (Ubuntu 24.04 / 26.04).
     topics: [ansible, dotfiles, setup, ai-coding]
 

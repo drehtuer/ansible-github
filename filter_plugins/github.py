@@ -15,6 +15,7 @@ PAGES_DEFAULTS = {
 }
 PAGES_ENVIRONMENT = "github-pages"
 TEMPLATE_KEYS = {"owner", "repository", "include_all_branches"}
+PULL_REQUEST_CREATION = ("all", "collaborators_only")
 FORK_PR_APPROVAL = (
     "first_time_contributors_new_to_github", "first_time_contributors",
     "all_external_contributors",
@@ -32,6 +33,17 @@ CLAUDE_REVIEW_DEFAULTS = {
 CLAUDE_EFFORTS = ("low", "medium", "high", "xhigh", "max")
 PREK_DEFAULTS = {}      # no options yet: {} keeps the workflow as templated
 BETTERLEAKS_DEFAULTS = {}  # no options yet: {} keeps the workflow as templated
+DEPENDENCY_REVIEW_DEFAULTS = {
+    # Lowest advisory severity that fails the pull request.
+    "fail_on_severity": "moderate",
+}
+SEVERITIES = ("low", "moderate", "high", "critical")
+DOCS_CHECK_DEFAULTS = {
+    # git pathspecs of the AsciiDoc files to render on their own; the
+    # default is the ones at the top level (README.adoc, ...). Not Antora
+    # pages: they need the site's attributes and xrefs.
+    "asciidoc": [":(glob)*.adoc"],
+}
 
 # Settings sent with PATCH /repos/{owner}/{repo}; key names match the API.
 REPO_FIELDS = [
@@ -41,7 +53,10 @@ REPO_FIELDS = [
     "allow_auto_merge", "allow_update_branch", "delete_branch_on_merge",
     "merge_commit_title", "merge_commit_message",
     "squash_merge_commit_title", "squash_merge_commit_message",
+    "pull_request_creation_policy",
 ]
+# REPO_FIELDS where null means "not managed".
+UNMANAGED_IF_NULL = {"pull_request_creation_policy"}
 SECRET_SCANNING = ["secret_scanning", "secret_scanning_push_protection"]
 
 
@@ -137,6 +152,32 @@ def github_settings(repo, name, standard, profiles):
         _check_keys(name + ".betterleaks", merged["betterleaks"], BETTERLEAKS_DEFAULTS)
     elif merged["betterleaks"] not in (None, False):
         raise AnsibleFilterError(name + ": betterleaks must be null, false or a dict")
+    if isinstance(merged["docs_check"], dict):
+        _check_keys(name + ".docs_check", merged["docs_check"], DOCS_CHECK_DEFAULTS)
+        merged["docs_check"] = _merge(DOCS_CHECK_DEFAULTS, merged["docs_check"])
+        paths = merged["docs_check"]["asciidoc"]
+        # Not empty: `git ls-files --` with no pathspec lists every file.
+        if not (isinstance(paths, list) and paths
+                and all(isinstance(p, str) and p and " " not in p for p in paths)):
+            raise AnsibleFilterError(
+                name + ": docs_check.asciidoc must be a non-empty list of git pathspecs without spaces")
+    elif merged["docs_check"] not in (None, False):
+        raise AnsibleFilterError(name + ": docs_check must be null, false or a dict")
+    if isinstance(merged["dependency_review"], dict):
+        _check_keys(name + ".dependency_review", merged["dependency_review"], DEPENDENCY_REVIEW_DEFAULTS)
+        merged["dependency_review"] = _merge(DEPENDENCY_REVIEW_DEFAULTS, merged["dependency_review"])
+        if merged["dependency_review"]["fail_on_severity"] not in SEVERITIES:
+            raise AnsibleFilterError(
+                "%s: dependency_review.fail_on_severity must be one of %s"
+                % (name, ", ".join(SEVERITIES)))
+    elif merged["dependency_review"] not in (None, False):
+        raise AnsibleFilterError(name + ": dependency_review must be null, false or a dict")
+    if merged["code_scanning_default_setup"] not in (None, True, False):
+        raise AnsibleFilterError(name + ": code_scanning_default_setup must be null, true or false")
+    if merged["pull_request_creation_policy"] not in (None,) + PULL_REQUEST_CREATION:
+        raise AnsibleFilterError(
+            "%s: pull_request_creation_policy must be null or one of %s"
+            % (name, ", ".join(PULL_REQUEST_CREATION)))
     if merged["fork_pr_approval"] not in (None,) + FORK_PR_APPROVAL:
         raise AnsibleFilterError(
             "%s: fork_pr_approval must be null or one of %s" % (name, ", ".join(FORK_PR_APPROVAL)))
@@ -147,10 +188,14 @@ def github_settings(repo, name, standard, profiles):
 
     if merged["rulesets_available"] is None:
         merged["rulesets_available"] = merged["visibility"] == "public"
-    # Pages and fork approval are only managed on public repositories.
+    # Pages, fork approval, CodeQL and dependency review are only managed on
+    # public repositories (the last two need GitHub Advanced Security on
+    # private ones).
     if merged["visibility"] == "private":
         merged["pages"] = None
         merged["fork_pr_approval"] = None
+        merged["code_scanning_default_setup"] = None
+        merged["dependency_review"] = None
     merged["tag_protection"]["patterns"] = [
         p if p.startswith(("refs/", "~")) else "refs/tags/" + p
         for p in merged["tag_protection"]["patterns"]]
@@ -193,7 +238,7 @@ def github_repo_diff(s, current):
     if not s["rulesets_available"]:
         skip.add("allow_auto_merge")
     for key in REPO_FIELDS:
-        if key in skip:
+        if key in skip or (key in UNMANAGED_IF_NULL and s[key] is None):
             continue
         want, have = s[key], current.get(key)
         if isinstance(want, str) and have is None:
@@ -286,12 +331,40 @@ def _merge_methods(s):
                             ("rebase", s["allow_rebase_merge"])) if on]
 
 
+# The checks of the workflows this playbook manages: the setting that turns
+# the workflow on, and the job name GitHub reports as the check. Required on
+# the default branch while the workflow is managed. Only GitHub Actions may
+# report them (its app id), so a status posted by anything else, a token in a
+# script for instance, doesn't count.
+MANAGED_CHECKS = (("prek", "prek"), ("betterleaks", "betterleaks"),
+                  ("docs_check", "docs-check"),
+                  ("dependency_review", "dependency-review"))
+GITHUB_ACTIONS_APP_ID = 15368
+
+
+def _required_checks(s, workflows_on_default):
+    """A managed check is required only once its workflow file
+    (.github/workflows/<job>.yml) is on the default branch. Otherwise nothing
+    reports it on a pull request that doesn't add that file, and the
+    playbook's own pull requests, one per workflow file, would each wait for
+    a check only the other one brings: none of them could be merged."""
+    bp = s["branch_protection"]
+    checks = [{"context": c} for c in bp["required_status_checks"]]
+    if bp["require_managed_checks"]:
+        checks += [{"context": job, "integration_id": GITHUB_ACTIONS_APP_ID}
+                   for key, job in MANAGED_CHECKS
+                   if isinstance(s[key], dict) and job not in bp["required_status_checks"]
+                   and job + ".yml" in workflows_on_default]
+    return checks
+
+
 RULESET_SECTIONS = {"branch": "branch_protection", "tag": "tag_protection"}
 
 
-def github_ruleset(s, kind):
+def github_ruleset(s, kind, workflows_on_default=()):
     """Desired ruleset body for kind 'branch' (default branch) or 'tag'
-    (releases), or None if it must not exist."""
+    (releases), or None if it must not exist. workflows_on_default: the file
+    names in .github/workflows/ on the default branch."""
     if kind == "branch":
         bp = s["branch_protection"]
         if not bp["enabled"]:
@@ -313,9 +386,10 @@ def github_ruleset(s, kind):
                 "require_last_push_approval": False,
                 "required_reviewers": [],
             }})
-        if bp["required_status_checks"]:
+        checks = _required_checks(s, workflows_on_default)
+        if checks:
             rules.append({"type": "required_status_checks", "parameters": {
-                "required_status_checks": [{"context": c} for c in bp["required_status_checks"]],
+                "required_status_checks": checks,
                 "strict_required_status_checks_policy": False,
                 "do_not_enforce_on_create": False,
             }})

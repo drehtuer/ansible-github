@@ -18,6 +18,11 @@ github_repo_standard:
   # Features
   has_issues: true
   has_pull_requests: true
+  # Who may open pull requests: all | collaborators_only | null (not managed).
+  # Collaborators are the people invited to the repo; Dependabot counts as
+  # one. Nobody else can open a pull request, so nobody else gets a workflow
+  # of their own to run against the repo or the Claude review to read.
+  pull_request_creation_policy: collaborators_only
   has_wiki: false
   has_projects: false
   has_discussions: false
@@ -106,12 +111,40 @@ github_repo_standard:
   #           other way, e.g. from `invoke lint`)
   betterleaks: {}
 
+  # .github/workflows/docs-check.yml: the AsciiDoc files render without
+  # warnings and openspec/ is valid, in the BuildContainers docs image.
+  #   {}    = manage the workflow; options:
+  #           asciidoc: git pathspecs of the AsciiDoc files to render
+  #                     (default [":(glob)*.adoc"], the top-level ones)
+  #   null  = not managed
+  #   false = make sure the workflow file is gone (for repos that check
+  #           their docs some other way, e.g. from `invoke lint`)
+  docs_check: {}
+
+  # .github/workflows/dependency-review.yml: a pull request that adds a
+  # dependency with a known vulnerability fails. Public repos only (private
+  # ones need GitHub Advanced Security); ignored for private ones.
+  #   {}    = manage the workflow; options:
+  #           fail_on_severity: low | moderate (default) | high | critical
+  #   null  = not managed (e.g. the repo has its own dependency review)
+  #   false = make sure the workflow file is gone
+  dependency_review: {}
+
+  # CodeQL default setup ("Code scanning: default"): GitHub picks the
+  # languages and scans every push and pull request. Public repos only.
+  #   true  = configured   false = not configured
+  #   null  = not managed (a repo with its own CodeQL workflow: GitHub
+  #           doesn't run both)
+  code_scanning_default_setup: true
+
   # "Approval for running fork pull request workflows from contributors".
   # Public repos only; ignored for private ones.
   #   null = not managed
   #   first_time_contributors_new_to_github | first_time_contributors
   #   | all_external_contributors (nothing from a fork runs without approval)
-  fork_pr_approval: null
+  # With pull_request_creation_policy collaborators_only a fork PR comes from
+  # a collaborator; this still holds if that policy is ever relaxed.
+  fork_pr_approval: all_external_contributors
 
   # Rulesets need a public repo on GitHub Free. null = auto (public only).
   rulesets_available: null
@@ -128,6 +161,9 @@ github_repo_standard:
     required_review_thread_resolution: true  # "Require conversation resolution before merging"
     require_extra_approval_for_unattributed_changes: true
     required_status_checks: []    # check names, e.g. ["Build", "Unit tests"]
+    # Also require the checks of the managed workflows (prek, betterleaks)
+    # while they are on, reported by GitHub Actions only.
+    require_managed_checks: true
     required_linear_history: false
     extra_rules: []               # raw ruleset rules as in the GitHub API, appended as-is
 

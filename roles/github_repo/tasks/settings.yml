@@ -256,6 +256,24 @@
       register: _rulesets
       check_mode: false
 
+    # A managed check becomes required only once its workflow is on the
+    # default branch (github_ruleset): this run's file pull requests come
+    # later and would otherwise block each other. The run after they are
+    # merged requires their checks.
+    - name: "{{ repo_name }} | Read workflows on the default branch"
+      ansible.builtin.uri:
+        url: "{{ _url }}/contents/.github/workflows?ref={{ _s.default_branch | urlencode }}"
+        headers: "{{ github_headers }}"
+        status_code: [200, 404]
+      register: _workflows
+      check_mode: false
+
+    - name: "{{ repo_name }} | Note the workflows on the default branch"
+      ansible.builtin.set_fact:
+        _workflows_on_default: >-
+          {{ _workflows.json | map(attribute='name') | list
+             if _workflows.status == 200 else [] }}
+
     - name: "{{ repo_name }} | Ruleset"
       ansible.builtin.include_tasks: ruleset.yml
       loop: [branch, tag]
@@ -378,3 +396,47 @@
     file_present: "{{ _s.betterleaks is mapping }}"
     file_content: "{{ lookup('ansible.builtin.template', 'betterleaks.yml.j2') if _s.betterleaks is mapping else '' }}"
     file_message: "{{ (_s.betterleaks is mapping) | ternary('Add', 'Remove') }} the betterleaks secret scan"
+
+# --- Docs check -------------------------------------------------------------
+- name: "{{ repo_name }} | docs-check workflow"
+  ansible.builtin.include_tasks: file.yml
+  when: _s.docs_check is not none
+  vars:
+    file_what: docs-check
+    file_path: .github/workflows/docs-check.yml
+    file_present: "{{ _s.docs_check is mapping }}"
+    file_content: "{{ lookup('ansible.builtin.template', 'docs-check.yml.j2') if _s.docs_check is mapping else '' }}"
+    file_message: "{{ (_s.docs_check is mapping) | ternary('Add', 'Remove') }} the docs check"
+
+# --- Dependency review (public repos only) ----------------------------------
+- name: "{{ repo_name }} | dependency-review workflow"
+  ansible.builtin.include_tasks: file.yml
+  when: _s.dependency_review is not none
+  vars:
+    file_what: dependency-review
+    file_path: .github/workflows/dependency-review.yml
+    file_present: "{{ _s.dependency_review is mapping }}"
+    file_content: "{{ lookup('ansible.builtin.template', 'dependency-review.yml.j2') if _s.dependency_review is mapping else '' }}"
+    file_message: "{{ (_s.dependency_review is mapping) | ternary('Add', 'Remove') }} the dependency review"
+
+# --- CodeQL default setup (public repos only) -------------------------------
+- name: "{{ repo_name }} | Read CodeQL default setup"
+  ansible.builtin.uri:
+    url: "{{ _url }}/code-scanning/default-setup"
+    headers: "{{ github_headers }}"
+  register: _codeql
+  check_mode: false
+  when: _s.code_scanning_default_setup is not none
+
+- name: "{{ repo_name }} | Update CodeQL default setup"
+  ansible.builtin.include_tasks: write.yml
+  when:
+    - _s.code_scanning_default_setup is not none
+    - (_codeql.json.state == 'configured') != _s.code_scanning_default_setup
+  vars:
+    _want: "{{ _s.code_scanning_default_setup | ternary('configured', 'not-configured') }}"
+    write_what: codeql_default_setup
+    write_changes: ["{{ _codeql.json.state }} -> {{ _want }}"]
+    write_method: PATCH
+    write_url: "{{ _url }}/code-scanning/default-setup"
+    write_body: {state: "{{ _want }}"}

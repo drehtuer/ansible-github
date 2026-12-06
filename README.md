@@ -14,7 +14,7 @@ differences.
 | `group_vars/all/vault.yml` | The private repositories. **Encrypted** with `ansible-vault`, so their names stay private. |
 | `group_vars/all/vault_claude.yml` | The Claude Code OAuth token for the Claude review. **Encrypted.** |
 | `roles/github_repo/tasks/` | What a "standard repo" is made of: settings, topics, Dependabot, immutable releases, Pages, rulesets, Claude review, prek, betterleaks. |
-| `roles/github_repo/templates/` | Files the playbook keeps in repos (the Claude review, prek and betterleaks workflows). |
+| `roles/github_repo/templates/` | Files the playbook keeps in repos (the Claude review, prek, betterleaks, docs-check and dependency-review workflows). |
 | `roles/github_profile_readme/` | Writes the repository table (badges for latest release, open issues, PRs, build status) into the profile README (`<owner>/<owner>`). |
 | `filter_plugins/github.py` | Merging and validating settings, comparing them with GitHub. |
 | `github.yml` | The playbook. |
@@ -89,13 +89,14 @@ changed afterwards: the repository owns its content.
 | --- | --- |
 | Visibility | public |
 | Features | issues and pull requests on; wiki, projects, discussions, sponsorships off |
+| Who may open PRs | collaborators only; workflows from forks need approval (public) ([why](#who-may-open-pull-requests)) |
 | Merging | merge commit + rebase allowed, squash off; auto-merge on; always suggest updating PR branches; delete head branch on merge |
 | Commit messages | PR title + PR body |
-| Security | Dependabot alerts + security updates; secret scanning + push protection, private vulnerability reporting (public) |
+| Security | Dependabot alerts + security updates; secret scanning + push protection, private vulnerability reporting, CodeQL default setup, dependency review (public) |
 | Files | `README.adoc`, `.editorconfig`, `SECURITY.md` created when missing ([seed files](#seed-files)) |
 | Releases | immutable releases on |
 | GitHub Pages | built by GitHub Actions (public repos only) |
-| Default branch ruleset `main` | PR required (0 approvals, stale approvals dismissed on new commits, conversations must be resolved, extra approval for unattributed changes); force pushes blocked; deletion blocked; merge methods follow the repo's merge settings |
+| Default branch ruleset `main` | PR required (0 approvals, stale approvals dismissed on new commits, conversations must be resolved, extra approval for unattributed changes); the checks of the managed workflows (`prek`, `betterleaks`, `docs-check`, `dependency-review`) must pass; force pushes blocked; deletion blocked; merge methods follow the repo's merge settings |
 | Tag ruleset `releases` | tags matching `v*` can't be deleted or force-pushed |
 
 ## Profiles and overrides
@@ -126,6 +127,29 @@ Any setting from the standard can be overridden in a profile or a repo, e.g.
 `has_wiki: true`, `allow_squash_merge: true`, `tag_protection: {enabled: false}`.
 `branch_protection.extra_rules` takes raw [ruleset rules](https://docs.github.com/en/rest/repos/rules)
 as the GitHub API returns them, so any rule type can be used.
+
+### Required checks
+
+A pull request into the default branch can only be merged once the checks
+of the managed workflows have passed: `prek` while `prek` is on,
+`betterleaks` while `betterleaks` is on, `docs-check` while `docs_check` is
+on, `dependency-review` while `dependency_review` is on. They are added to
+`branch_protection.required_status_checks` by themselves and must be
+reported by GitHub Actions, so a commit status from anything else (a token
+in a script) doesn't satisfy them. `branch_protection.require_managed_checks:
+false` leaves them out, e.g. for a repo whose checks are being repaired.
+
+A check is required only once its workflow file is on the default branch.
+Where the default branch takes changes through pull requests, a run that
+adds a workflow opens a pull request for it; the run after that pull
+request is merged makes its check required. Requiring it at once would
+deadlock: each of the run's file pull requests would wait for checks that
+only the others bring.
+The Claude review is never required: it costs tokens and can fail for
+reasons that have nothing to do with the change.
+
+Like the rest of the ruleset this needs a public repo on GitHub Free:
+private repos get the workflows, but nothing blocks a merge there.
 
 GitHub Pages: every public repo gets an Actions-based site (`pages: {}`). A site
 stays empty until the repo has a workflow that deploys it
@@ -190,13 +214,8 @@ model (Opus 5.5) or the model's default effort (`medium`). The workflow file onl
 branch must contain it too. `claude_review: false` removes the workflow file
 (the secret is kept).
 
-The profile also sets `fork_pr_approval: all_external_contributors`: workflows
-from fork pull requests only run after you approve them. Fork PRs never get the
-token anyway, because GitHub withholds secrets from them. Write access is what
-matters: anyone who can push a branch can change the workflow in their PR and
-read the secret. Other values: `first_time_contributors` (GitHub's default),
-`first_time_contributors_new_to_github`, or `null` to leave it unmanaged. Public
-repos only.
+Who may open a pull request, and so start the review, is set by the standard:
+see [Who may open pull requests](#who-may-open-pull-requests).
 
 **One notification when there are findings, none when there are none.** Claude
 posts nothing itself: the `review` job runs the plugin without `--comment`,
@@ -214,11 +233,40 @@ settings, not here.
 
 The review uses the workflow's `GITHUB_TOKEN`, so comments come from
 `github-actions[bot]` and the Claude GitHub App is not needed. It is skipped for
-drafts, for fork PRs (they get no secrets) and for bot PRs (Renovate,
-Dependabot). A new push cancels the review still running for the previous
+drafts, for fork PRs (they get no secrets), for bot PRs (Renovate,
+Dependabot) and for authors who are neither the owner nor a collaborator; the
+action checks write access on its own as well. Comments are the one thing
+anybody can still add to a public pull request, and the review reads them, so
+the workflow sets `CLAUDE_CODE_SUBPROCESS_ENV_SCRUB: "1"`: the commands Claude
+runs don't see the Claude token or the runner's secrets, so a prompt hidden in
+a comment cannot send them anywhere. A new push cancels the review still running for the previous
 one. Don't let Renovate update the
 action versions in the generated file, because the next run reverts them.
 Update them in the template instead.
+
+## Who may open pull requests
+
+A workflow in a pull request runs the pull request's version of the
+workflow. Whoever can open one can change what CI runs, and with secrets in
+reach (the Claude token) that is what has to be limited. The standard does it
+in three places:
+
+- `pull_request_creation_policy: collaborators_only` (GitHub's "Pull requests:
+  collaborators only"): only people invited to the repo can open a pull
+  request. Everyone else can still read, comment and open issues. Dependabot
+  counts as a collaborator. `all` lets anyone open one; `null` leaves the
+  setting alone.
+- `fork_pr_approval: all_external_contributors`: should the policy ever be
+  relaxed, a workflow from a fork only runs after you approve it. Fork pull
+  requests get no secrets either way. Other values: `first_time_contributors`
+  (GitHub's default), `first_time_contributors_new_to_github`, or `null` to
+  leave it unmanaged. Public repos only.
+- The [Claude review](#automated-claude-review) runs only for the owner and
+  collaborators, and keeps its token out of the commands Claude runs.
+
+Write access is still the boundary: a collaborator who can push a branch can
+change a workflow and read a secret. Invite only people you would give the
+token to.
 
 ## Repository hygiene with prek
 
@@ -229,6 +277,16 @@ on every pull request and every push to the default branch: whitespace and
 line endings, merge-conflict markers, private keys, executable bits, and file
 syntax. `no-commit-to-branch` is skipped there, because it guards local
 commits and would fail every push to `main`.
+
+Every repo's config also has two hooks for its workflows, pinned by commit
+(`rev: <sha>  # frozen: vX.Y.Z`, which Renovate's `pre-commit` manager keeps
+current once it is enabled in the repo):
+[actionlint](https://github.com/rhysd/actionlint) for syntax, expressions
+and the shell in `run:` blocks, and [zizmor](https://docs.zizmor.sh) for
+security: unpinned actions, template injection, credentials left in `.git`,
+cache poisoning. The templates here pass both, so the managed workflows
+never fail them. ansible-drehtuer and ansible-workstation run the same two
+tools from `invoke lint`.
 
 ```yaml
 github_repos:
@@ -270,6 +328,60 @@ BuildContainers images have the same binary: `betterleaks git . --redact -v`.
 
 `betterleaks: false` removes the workflow. ansible-drehtuer and
 ansible-workstation use it, for the same reason as `prek: false`.
+
+## Documentation checks
+
+The documentation is AsciiDoc, the requirements and decisions are
+[OpenSpec](https://github.com/Fission-AI/OpenSpec) under `openspec/`. Every
+repo gets `.github/workflows/docs-check.yml`, rendered from
+`roles/github_repo/templates/docs-check.yml.j2` (standard `docs_check: {}`).
+It runs in the BuildContainers `docs` image, pinned by digest, on every pull
+request and push to `main`:
+
+- **AsciiDoc**: every file matched by `docs_check.asciidoc` (git pathspecs,
+  default `[":(glob)*.adoc"]`: the top-level ones such as `README.adoc`)
+  renders with `asciidoctor --failure-level WARN`, so a broken include, a
+  missing attribute or a malformed table fails the job.
+- **OpenSpec**: `openspec validate --all --strict` when the repo has an
+  `openspec/` directory.
+
+Antora pages are not rendered on their own, because they need the site's
+attributes and xrefs. A repo that builds a site keeps its own workflow for
+that (podsiloApp's `docs.yml`, hence the different file name here). To check
+more files, list them:
+
+```yaml
+github_repos:
+  NextRssApp:
+    docs_check:
+      asciidoc: [":(glob)*.adoc", "docs/*.adoc"]
+```
+
+`docs_check: false` removes the workflow. ansible-drehtuer and
+ansible-workstation use it, for the same reason as `prek: false`.
+
+## Code scanning and dependency review
+
+Two checks GitHub offers for free on public repos (private ones would need
+GitHub Advanced Security, so they are left out there):
+
+- **CodeQL default setup** (`code_scanning_default_setup: true`): GitHub
+  picks the languages (Kotlin, Python, JavaScript, the workflows
+  themselves, ...) and scans every push and pull request; alerts are in the
+  repo's Security tab. A repo with its own CodeQL workflow (dInfinityApp,
+  NextAlarmApp, ShotgunApp, NextGalleryApp) sets `null`, because GitHub
+  doesn't run both. `false` turns default setup off. The `codeql` profile
+  goes further and makes a merge wait for the results.
+- **Dependency review** (`dependency_review: {}`): every repo gets
+  `.github/workflows/dependency-review.yml`, rendered from
+  `roles/github_repo/templates/dependency-review.yml.j2`. A pull request that
+  adds or updates a dependency with a known vulnerability of
+  `fail_on_severity` (default `moderate`) or worse fails, and the check is
+  required. It goes by GitHub's dependency graph: a Gradle build is only
+  covered when the repo submits its dependencies
+  (`gradle/actions/dependency-submission`, as NextGalleryApp and NextAlarmApp
+  do). `null` leaves a repo with its own dependency review alone
+  (NextGalleryApp); `false` removes the workflow.
 
 ## Keeping the templates current
 
