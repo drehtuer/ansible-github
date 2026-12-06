@@ -270,6 +270,16 @@ line endings, merge-conflict markers, private keys, executable bits, and file
 syntax. `no-commit-to-branch` is skipped there, because it guards local
 commits and would fail every push to `main`.
 
+Every repo's config also has two hooks for its workflows, pinned by commit
+(`rev: <sha>  # frozen: vX.Y.Z`, which Renovate's `pre-commit` manager keeps
+current once it is enabled in the repo):
+[actionlint](https://github.com/rhysd/actionlint) for syntax, expressions
+and the shell in `run:` blocks, and [zizmor](https://docs.zizmor.sh) for
+security: unpinned actions, template injection, credentials left in `.git`,
+cache poisoning. The templates here pass both, so the managed workflows
+never fail them. ansible-drehtuer and ansible-workstation run the same two
+tools from `invoke lint`.
+
 ```yaml
 github_repos:
   ShotgunApp:

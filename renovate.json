@@ -1,8 +1,13 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "extends": [
-    "config:recommended"
+    "config:recommended",
+    "helpers:pinGitHubActionDigests"
   ],
+  "pre-commit": {
+    "description": "Off by default in Renovate. Updates the actionlint and zizmor hooks, pinned by commit with a # frozen: version.",
+    "enabled": true
+  },
   "github-actions": {
     "description": "The workflow templates the playbook keeps in other repositories: their pins are updated here, and the next playbook run takes them there.",
     "managerFilePatterns": [
