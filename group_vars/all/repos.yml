@@ -142,6 +142,14 @@ github_repos:
     description: Ansible provisioning for a personal WSL workstation (Ubuntu 24.04 / 26.04).
     topics: [ansible, dotfiles, setup, ai-coding]
 
+  ansible-homeassistant:
+    # No prek profile yet: the repo has no .pre-commit-config.yaml.
+    profiles: [claude-review]
+    description: >-
+      Ansible scripts to setup HomeAssistant on a raspberry pi. Double as audio
+      player (bluetooth, UPnP, HiFi Berry).
+    topics: [ansible, home-assistant, raspberry-pi, hifiberry, setup]
+
   # Projects
 
   AutomaticRecordDigitalizer:
