@@ -235,9 +235,12 @@ any open questions for the author as structured output (`--json-schema`). The
 the issues as inline comments, the questions in its body. A clean review posts
 nothing, so it sends no mail. Should GitHub reject an inline comment (a line
 outside the diff), the issues go into the review body instead, still as one
-review. Every push is reviewed: the prompt overrides the plugin's habit of
-stopping on a pull request it has already commented on or takes for
-automated or trivial. The review gets the earlier reviews of the pull request
+review. Every push is checked: the prompt overrides the plugin's habit of
+stopping on a pull request it has already commented on. The plugin's first
+step, a Haiku agent, may still end the review early when it finds the change
+trivial and obviously correct (a typo, a wording fix, a bare version bump),
+which saves the deeper phases; it does not stop while earlier reviews have
+reported issues. The review gets the earlier reviews of the pull request
 (only those posted by `github-actions[bot]`) and reports each of their issues
 again while the current head still has it, so a push that should fix a
 finding shows whether it did, and is itself checked for new problems. A failed run still
