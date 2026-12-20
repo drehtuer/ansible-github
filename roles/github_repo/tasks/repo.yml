@@ -44,7 +44,9 @@
 # pull requests. Existing repositories get a pull request per missing file.
 - name: "{{ repo_name }} | Seed files"
   ansible.builtin.include_tasks: seed.yml
-  when: _current is not none and not _s.archived and _s.seed_files
+  when:
+    - _current is not none and not _s.archived and _s.seed_files
+    - github_only_files == '' or _seed.what in github_only_files.split(',')
   # The profile repository's README has to be README.md: GitHub shows no
   # other on the profile page.
   loop: >-

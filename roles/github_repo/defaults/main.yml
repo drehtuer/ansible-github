@@ -15,6 +15,12 @@ github_owner_is_org: false
 # Restrict a run to some repos: -e github_only=repoA,repoB
 github_only: ""
 
+# Restrict a run to some changes, by the name they are reported under (the
+# part before the colon, e.g. claude-review): -e github_only_files=claude-review
+# Every other change (settings, rulesets, secrets of other features, other
+# files) is neither made nor reported.
+github_only_files: ""
+
 # Existing rulesets with these names are adopted (and renamed) instead of
 # creating a second ruleset next to them.
 github_ruleset_adopt_names:

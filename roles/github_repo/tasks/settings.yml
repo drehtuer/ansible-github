@@ -196,7 +196,9 @@
                    repo_name) }}
 
         - name: "{{ repo_name }} | Pages deployment policies"
-          when: _tag_diff is mapping
+          when:
+            - _tag_diff is mapping
+            - github_only_files == '' or 'pages deployments' in github_only_files.split(',')
           block:
             - name: "{{ repo_name }} | Record Pages deployment policies"
               ansible.builtin.set_fact:
@@ -318,7 +320,9 @@
     # compared: it is set when missing, or for everyone with
     # -e github_rotate_secrets=true (after putting a new token in the vault).
     - name: "{{ repo_name }} | Claude token secret"
-      when: _s.claude_review is mapping
+      when:
+        - _s.claude_review is mapping
+        - github_only_files == '' or 'claude-review' in github_only_files.split(',')
       vars:
         _claude_secret_age: >-
           {{ (now(utc=true) - (_claude_secret.json.updated_at | to_datetime('%Y-%m-%dT%H:%M:%SZ'))).days
@@ -368,6 +372,7 @@
 
     - name: "{{ repo_name }} | Claude review workflow"
       ansible.builtin.include_tasks: file.yml
+      when: github_only_files == '' or file_what in github_only_files.split(',')
       vars:
         file_what: claude-review
         file_path: .github/workflows/claude-review.yml
@@ -378,7 +383,9 @@
 # --- prek -------------------------------------------------------------------
 - name: "{{ repo_name }} | prek workflow"
   ansible.builtin.include_tasks: file.yml
-  when: _s.prek is not none
+  when:
+    - _s.prek is not none
+    - github_only_files == '' or file_what in github_only_files.split(',')
   vars:
     file_what: prek
     file_path: .github/workflows/prek.yml
@@ -389,7 +396,9 @@
 # --- Betterleaks ------------------------------------------------------------
 - name: "{{ repo_name }} | betterleaks workflow"
   ansible.builtin.include_tasks: file.yml
-  when: _s.betterleaks is not none
+  when:
+    - _s.betterleaks is not none
+    - github_only_files == '' or file_what in github_only_files.split(',')
   vars:
     file_what: betterleaks
     file_path: .github/workflows/betterleaks.yml
@@ -400,7 +409,9 @@
 # --- Docs check -------------------------------------------------------------
 - name: "{{ repo_name }} | docs-check workflow"
   ansible.builtin.include_tasks: file.yml
-  when: _s.docs_check is not none
+  when:
+    - _s.docs_check is not none
+    - github_only_files == '' or file_what in github_only_files.split(',')
   vars:
     file_what: docs-check
     file_path: .github/workflows/docs-check.yml
@@ -411,7 +422,9 @@
 # --- Dependency review (public repos only) ----------------------------------
 - name: "{{ repo_name }} | dependency-review workflow"
   ansible.builtin.include_tasks: file.yml
-  when: _s.dependency_review is not none
+  when:
+    - _s.dependency_review is not none
+    - github_only_files == '' or file_what in github_only_files.split(',')
   vars:
     file_what: dependency-review
     file_path: .github/workflows/dependency-review.yml
