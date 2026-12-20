@@ -329,7 +329,12 @@ jobs:
           set -euo pipefail
           url="repos/${REPO}/pulls/${NUMBER}"
           body=$(gh api "${url}" --jq '.body // ""')
-          new=$(jq -rn --arg body "${body}" --argjson run "${RUN_JSON}" '
+          # The implementation cost: the Claude-Cost trailers that the
+          # local claude-commit-cost hook adds to commits.
+          commits=$(gh api "${url}/commits" --paginate \
+            --jq '.[] | {sha: .sha[:7], msg: .commit.message}' | jq -sc .)
+          new=$(jq -rn --arg body "${body}" --argjson run "${RUN_JSON}" \
+            --argjson commits "${commits}" '
             def n: tostring
               | if length > 3 then (.[:-3] | n) + "," + .[-3:] else . end;
             def usd: (. * 100 | round) as $c
@@ -358,10 +363,25 @@ jobs:
                               o: ((.o // 0) + ($e.value.o // 0))})) as $m
             | ($runs | map(.cost // 0) | add) as $cost
             | ([$m[] | sum] | add // 0) as $tokens
+            | [$commits[] | . as $c | $c.msg | split("\n")[]
+                | capture("^Claude-Cost: \\$(?<usd>[0-9.]+)"
+                    + " \\((?<tok>[0-9,]+) tokens\\)")
+                | {sha: $c.sha, cost: (.usd | tonumber),
+                   tokens: (.tok | gsub(","; "") | tonumber)}] as $impl
+            | ($impl | map(.cost) | add // 0) as $icost
+            | ($impl | map(.tokens) | add // 0) as $itokens
             | $p.before + $start + "\n"
-              + "<details><summary>Claude review: \($cost | usd) at API"
-              + " prices, \($tokens | n) tokens in \($runs | length)"
-              + " review run(s)</summary>\n\n"
+              + "<details><summary>Claude: \($icost + $cost | usd) at API"
+              + " prices. Implementation \($icost | usd) (\($impl | length)"
+              + " of \($commits | length) commits), review \($cost | usd)"
+              + " (\($runs | length) run(s))</summary>\n\n"
+              + "Implementation: \($itokens | n) tokens, from the"
+              + " `Claude-Cost` trailers of the commits"
+              + (if ($impl | length) > 0
+                 then ": " + ($impl | map("`\(.sha)` \(.cost | usd)")
+                   | join(", "))
+                 else "" end) + ".\n\n"
+              + "Review: \($tokens | n) tokens.\n\n"
               + "| Model | Input | Cache write | Cache read | Output |\n"
               + "|---|--:|--:|--:|--:|\n"
               + ($m | to_entries | map("| \(.key) | \(.value.i | n)"

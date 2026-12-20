@@ -234,6 +234,14 @@ everything around the section is left alone. A re-run of the same workflow
 run replaces its entry instead of adding to it. The code-review plugin
 reads the description, so the review sees this section too.
 
+The section also shows the implementation cost: the sum of the
+`Claude-Cost: $1.23 (4,567,890 tokens)` trailers of the pull request's
+commits, and how many commits have one. The workflow does not write these
+trailers. A local Claude Code hook (`claude-commit-cost`, a PostToolUse hook
+on Bash) adds one to each commit an agent session makes, with the tokens that
+session used since its previous commit, priced at API list prices. Commits
+without a trailer (made by hand, or before the hook) count as zero.
+
 The workflow file only lives on the default branch, so another target
 branch must contain it too. `claude_review: false` removes the workflow file
 (the secret is kept).
