@@ -225,6 +225,15 @@ a collapsed *Token usage* section, with the cost the tokens would have at
 API prices; the run itself counts against the token owner's subscription.
 The next review reads earlier reviews back without that section.
 
+**Cost per pull request.** The `post` job also keeps a section at the end of
+the pull request description up to date: one line with the sum over every
+review run on the pull request (API price equivalent, tokens, number of
+runs), and, collapsed, the tokens per model and the cost of each run by
+commit. The runs are stored as JSON in an HTML comment inside the section;
+everything around the section is left alone. A re-run of the same workflow
+run replaces its entry instead of adding to it. The code-review plugin
+reads the description, so the review sees this section too.
+
 The workflow file only lives on the default branch, so another target
 branch must contain it too. `claude_review: false` removes the workflow file
 (the secret is kept).
