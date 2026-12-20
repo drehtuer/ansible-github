@@ -41,6 +41,7 @@ jobs:
       pull-requests: read
     outputs:
       result: ${{ steps.review.outputs.structured_output }}
+      usage: ${{ steps.usage.outputs.table }}
     env:
       PR: ${{ github.repository }}/pull/${{ github.event.pull_request.number }}
     steps:
@@ -80,7 +81,8 @@ jobs:
           url="repos/${REPO}/pulls/${NUMBER}"
           bot='.[] | select(.user.login == "github-actions[bot]")'
           reviews=$(gh api --paginate "${url}/reviews" --jq "${bot}"'
-            | "Review of \(.commit_id):\n\(.body)\n"')
+            | "Review of \(.commit_id):\n\(.body
+                | split("\n<!-- usage -->")[0])\n"')
           comments=$(gh api --paginate "${url}/comments" --jq "${bot}"'
             | "Comment on \(.path):\(.original_line)"
               + " in \(.original_commit_id):\n\(.body)\n"')
@@ -164,10 +166,10 @@ jobs:
           # of the commands Claude runs, so a prompt in a comment cannot send
           # them anywhere.
           CLAUDE_CODE_SUBPROCESS_ENV_SCRUB: "1"
-{% if _s.claude_review.model %}
+{% if _s.claude_review.subagent_model %}
           # The plugin asks for haiku, sonnet and opus subagents by name;
-          # FORCE runs them on this model too.
-          CLAUDE_CODE_SUBAGENT_MODEL: {{ _s.claude_review.model }}
+          # FORCE runs them on this model instead.
+          CLAUDE_CODE_SUBAGENT_MODEL: {{ _s.claude_review.subagent_model }}
           CLAUDE_CODE_SUBAGENT_MODEL_FORCE: "1"
 {% endif %}
 {% if _s.claude_review.effort %}
@@ -175,6 +177,52 @@ jobs:
           CLAUDE_CODE_EFFORT_LEVEL: {{ _s.claude_review.effort }}
 {% endif %}
 {% raw %}
+
+      # Tokens the review used, per model (subagents included), from the
+      # result message of the run log. Shown in the job summary and, by the
+      # post job, at the end of the posted review. The dollar figure is
+      # what the tokens would cost at API prices; the run itself counts
+      # against the subscription.
+      - name: Token usage
+        id: usage
+        if: always() && steps.review.outputs.execution_file != ''
+        env:
+          EXECUTION_FILE: ${{ steps.review.outputs.execution_file }}
+        run: |
+          set -euo pipefail
+          table=$(jq -r '
+            def n: tostring
+              | if length > 3 then (.[:-3] | n) + "," + .[-3:] else . end;
+            [.[] | select(.type == "result")] | last // empty
+            | (.modelUsage // {}) as $m
+            | ($m | to_entries) as $e
+            | ["| Model | Input | Cache write | Cache read | Output |",
+               "|---|--:|--:|--:|--:|"]
+              + ($e | map("| \(.key) | \(.value.inputTokens // 0 | n)"
+                + " | \(.value.cacheCreationInputTokens // 0 | n)"
+                + " | \(.value.cacheReadInputTokens // 0 | n)"
+                + " | \(.value.outputTokens // 0 | n) |"))
+              + ["", "Total: \([$e[].value | (.inputTokens // 0)
+                    + (.cacheCreationInputTokens // 0)
+                    + (.cacheReadInputTokens // 0)
+                    + (.outputTokens // 0)] | add // 0 | n) tokens"
+                 + " in \(.num_turns // "?") turns,"
+                 + " \((.duration_ms // 0) / 60000 | floor) min"
+                 + " (API price equivalent:"
+                 + " $\(.total_cost_usd // 0 | . * 100 | round / 100))"]
+            | join("\n")' "${EXECUTION_FILE}")
+          if [ -z "${table}" ]; then
+            echo "No result message in the run log."
+            exit 0
+          fi
+          printf '## Token usage\n\n%s\n' "${table}" \
+            >> "${GITHUB_STEP_SUMMARY}"
+          delimiter="EOF_$(openssl rand -hex 16)"
+          {
+            echo "table<<${delimiter}"
+            echo "${table}"
+            echo "${delimiter}"
+          } >> "${GITHUB_OUTPUT}"
 
   # The only job with write access: it posts what the review returned.
   post:
@@ -189,6 +237,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           RESULT: ${{ needs.review.outputs.result }}
+          USAGE: ${{ needs.review.outputs.usage }}
           REPO: ${{ github.repository }}
           NUMBER: ${{ github.event.pull_request.number }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
@@ -205,11 +254,12 @@ jobs:
           fi
 
           # The heading is the plugin's own. The next push's review reads
-          # this review back (Collect earlier findings).
+          # this review back (Collect earlier findings), up to the usage
+          # marker.
           # $1: the issues as an extra section (when inline comments fail).
           summary() {
             jq -rn --argjson i "${issues}" --argjson q "${questions}" \
-              --arg extra "${1:-}" '
+              --arg extra "${1:-}" --arg usage "${USAGE:-}" '
               "## Code review\n\n"
               + (if ($i | length) == 0 then "No issues found."
                  elif $extra == "" then
@@ -219,6 +269,10 @@ jobs:
               + (if ($q | length) > 0
                  then "\n\n### Open questions\n\n"
                       + ($q | map("- " + .) | join("\n"))
+                 else "" end)
+              + (if $usage != ""
+                 then "\n\n<!-- usage -->\n<details><summary>Token usage"
+                      + "</summary>\n\n" + $usage + "\n\n</details>"
                  else "" end)'
           }
           inline=$(jq -c 'map({path, line, side: "RIGHT", body}

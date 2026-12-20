@@ -22,12 +22,15 @@ FORK_PR_APPROVAL = (
 )
 CLAUDE_REVIEW_DEFAULTS = {
     "branches": None,   # PR target branches; None = the default branch
-    # Model for the review and, forced, for every subagent the review plugin
-    # starts (it asks for haiku, sonnet and opus ones). None = the action's
-    # default model (Opus 5.5) and the plugin's own subagent choices.
-    "model": "fable",
+    # Model for the review itself. None = the action's default (Opus 5.5).
+    "model": "opus",
+    # Model forced on every subagent the review plugin starts. None = the
+    # plugin's own choices (it asks for haiku, sonnet and opus ones), which
+    # also gives the review a view from other models than the one that
+    # wrote the code.
+    "subagent_model": None,
     # Effort for the review and its subagents. None = the model's default
-    # (medium for Fable 5.2 and Opus 5.5).
+    # (medium for Opus 5.5).
     "effort": "high",
 }
 CLAUDE_EFFORTS = ("low", "medium", "high", "xhigh", "max")
