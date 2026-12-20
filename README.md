@@ -201,16 +201,26 @@ ansible-vault edit group_vars/all/vault_claude.yml  # replace the token
 ansible-playbook github.yml --tags repos -e github_rotate_secrets=true
 ```
 
-Options: `claude_review: {branches: [main, "release/**"], model: ..., effort: ...}`.
-`branches` are the pull request *target* branches (default: the default
-branch). `model` (default `fable`, Fable 5.2) runs the review and, through
-`CLAUDE_CODE_SUBAGENT_MODEL_FORCE`, every subagent the code-review plugin
-starts; the plugin otherwise picks Haiku, Sonnet and Opus itself. Fable usage
-may be billed to the account's usage credits rather than its plan limits, and
-headless runs don't ask first. `effort` (default `high`; `low`, `medium`,
-`high`, `xhigh` or `max`) is set with `CLAUDE_CODE_EFFORT_LEVEL`, which applies
-to the subagents too. `null` for either falls back to the action's default
-model (Opus 5.5) or the model's default effort (`medium`). The workflow file only lives on the default branch, so another target
+Options: `claude_review: {branches: [main, "release/**"], model: ...,
+subagent_model: ..., effort: ...}`. `branches` are the pull request *target*
+branches (default: the default branch). `model` (default `opus`, Opus 5.5)
+runs the review. `subagent_model` (default `null`) is forced, through
+`CLAUDE_CODE_SUBAGENT_MODEL_FORCE`, on every subagent the code-review plugin
+starts; left `null`, the plugin picks Haiku, Sonnet and Opus itself, which
+is cheaper and gives a view from other models than the one that wrote the
+code. `effort` (default `high`; `low`, `medium`, `high`, `xhigh` or `max`) is
+set with `CLAUDE_CODE_EFFORT_LEVEL`, which applies to the subagents too.
+`null` for `model` or `effort` falls back to the action's default model
+(Opus 5.5) or the model's default effort (`medium`).
+
+**Token usage.** After the review, a step reads the result message of the
+run log (`execution_file`) and writes the tokens per model, subagents
+included, to the job summary. The posted review ends with the same table in
+a collapsed *Token usage* section, with the cost the tokens would have at
+API prices; the run itself counts against the token owner's subscription.
+The next review reads earlier reviews back without that section.
+
+The workflow file only lives on the default branch, so another target
 branch must contain it too. `claude_review: false` removes the workflow file
 (the secret is kept).
 
@@ -225,9 +235,12 @@ any open questions for the author as structured output (`--json-schema`). The
 the issues as inline comments, the questions in its body. A clean review posts
 nothing, so it sends no mail. Should GitHub reject an inline comment (a line
 outside the diff), the issues go into the review body instead, still as one
-review. Every push is reviewed: the prompt overrides the plugin's habit of
-stopping on a pull request it has already commented on or takes for
-automated or trivial. The review gets the earlier reviews of the pull request
+review. Every push is checked: the prompt overrides the plugin's habit of
+stopping on a pull request it has already commented on. The plugin's first
+step, a Haiku agent, may still end the review early when it finds the change
+trivial and obviously correct (a typo, a wording fix, a bare version bump),
+which saves the deeper phases; it does not stop while earlier reviews have
+reported issues. The review gets the earlier reviews of the pull request
 (only those posted by `github-actions[bot]`) and reports each of their issues
 again while the current head still has it, so a push that should fix a
 finding shows whether it did, and is itself checked for new problems. A failed run still
