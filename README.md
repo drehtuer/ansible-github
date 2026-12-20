@@ -323,11 +323,18 @@ gitleaks:
 - Findings are redacted in the log.
 
 What counts as a finding is up to the repo: `.betterleaks.toml` (or
-`.gitleaks.toml`) for rules and allowlists, `.betterleaksignore` (or
-`.gitleaksignore`) for the fingerprints of accepted findings,
-`betterleaks:allow` on a line. Betterleaks loads a repo's config only when
-it is named, so the workflow passes it with `--config`. Locally the
-BuildContainers images have the same binary: `betterleaks git . --redact -v`.
+`.gitleaks.toml`) for rules and filters, `.betterleaksignore` for the
+fingerprints of accepted secret values, `betterleaks:allow` on a line.
+Betterleaks loads neither file on its own, so the workflow passes them with
+`--config` and `--ignore-file`. Since betterleaks v2 a config with v1
+fields such as `allowlists` or `entropy` fails the scan (see the
+[migration guide](https://github.com/betterleaks/betterleaks/blob/main/docs/v2_migration.md)),
+and ignore entries are SHA-256 digests of the secret value
+(`printf '%s' "$SECRET" | betterleaks fingerprint`), not the old
+`commit:file:rule:line` fingerprints. Locally the BuildContainers images
+have the same binary: `betterleaks git . --revision origin/main..HEAD
+--redact`. Don't add `-v`: since v2 it validates the findings with their
+providers instead of printing more.
 
 `betterleaks: false` removes the workflow. ansible-drehtuer and
 ansible-workstation use it, for the same reason as `prek: false`.
