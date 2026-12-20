@@ -3,6 +3,7 @@
 - name: "{{ repo_name }} | {{ write_what }} | Record"
   ansible.builtin.set_fact:
     _changes: "{{ _changes + [write_what] | product(write_changes) | map('join', ': ') | list }}"
+  when: github_only_files == '' or write_what in github_only_files.split(',')
 
 - name: "{{ repo_name }} | {{ write_what }} | Apply"
   ansible.builtin.uri:
@@ -18,4 +19,6 @@
   failed_when: >-
     _write.status not in [200, 201, 202, 204]
     or (_write.json is defined and _write.json is mapping and 'errors' in _write.json and write_url.endswith('/graphql'))
-  when: not ansible_check_mode
+  when:
+    - not ansible_check_mode
+    - github_only_files == '' or write_what in github_only_files.split(',')

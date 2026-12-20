@@ -33,12 +33,17 @@ source .venv/bin/activate
 ansible-playbook github.yml --check    # show differences, change nothing
 ansible-playbook github.yml            # apply
 ansible-playbook github.yml -e github_only=ShotgunApp,NextRssApp
+ansible-playbook github.yml -e github_only_files=claude-review  # only that change
 ansible-playbook github.yml --tags repos    # only repository settings
 ansible-playbook github.yml --tags readme   # only the profile README
 ```
 
 `--check` is the drift report: every repo whose configuration differs from
 the standard is listed with each difference (`setting: current -> desired`).
+`github_only_files` limits a run to the changes with those names (comma
+separated, the name before the colon in the report, such as `claude-review`
+or `prek`): everything else is neither changed nor reported, so one workflow
+can be rolled out on its own.
 The vault password is read from `vault/secret` (gitignored; keep a copy in
 your password manager — without it, `vault.yml` can't be decrypted).
 
