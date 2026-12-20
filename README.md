@@ -225,6 +225,23 @@ a collapsed *Token usage* section, with the cost the tokens would have at
 API prices; the run itself counts against the token owner's subscription.
 The next review reads earlier reviews back without that section.
 
+**Cost per pull request.** The `post` job also keeps a section at the end of
+the pull request description up to date: one line with the sum over every
+review run on the pull request (API price equivalent, tokens, number of
+runs), and, collapsed, the tokens per model and the cost of each run by
+commit. The runs are stored as JSON in an HTML comment inside the section;
+everything around the section is left alone. A re-run of the same workflow
+run replaces its entry instead of adding to it. The code-review plugin
+reads the description, so the review sees this section too.
+
+The section also shows the implementation cost: the sum of the
+`Claude-Cost: $1.23 (4,567,890 tokens)` trailers of the pull request's
+commits, and how many commits have one. The workflow does not write these
+trailers. A local Claude Code hook (`claude-commit-cost`, a PostToolUse hook
+on Bash) adds one to each commit an agent session makes, with the tokens that
+session used since its previous commit, priced at API list prices. Commits
+without a trailer (made by hand, or before the hook) count as zero.
+
 The workflow file only lives on the default branch, so another target
 branch must contain it too. `claude_review: false` removes the workflow file
 (the secret is kept).
