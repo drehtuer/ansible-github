@@ -150,6 +150,15 @@ github_repos:
       player (bluetooth, UPnP, HiFi Berry).
     topics: [ansible, home-assistant, raspberry-pi, hifiberry, setup]
 
+  ansible-pihole:
+    profiles: [claude-review]
+    # prek runs from `invoke lint`, which its lint.yml calls. The secret scan
+    # and the docs checks (OpenSpec) are not part of that in CI, so their
+    # workflows stay on.
+    prek: false
+    description: Ansible configuration for the Pi-hole of the home LAN (Pi-hole v6)
+    topics: [ansible, pi-hole, dns, setup, ai-coding]
+
   # Projects
 
   AutomaticRecordDigitalizer:
