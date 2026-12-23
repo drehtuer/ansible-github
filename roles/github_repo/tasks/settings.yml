@@ -419,6 +419,24 @@
     file_content: "{{ lookup('ansible.builtin.template', 'docs-check.yml.j2') if _s.docs_check is mapping else '' }}"
     file_message: "{{ (_s.docs_check is mapping) | ternary('Add', 'Remove') }} the docs check"
 
+# --- OpenSpec skills --------------------------------------------------------
+# The skills share one name, so they share a pull request: file.yml adds each
+# further file to the open one.
+- name: "{{ repo_name }} | OpenSpec skills"
+  ansible.builtin.include_tasks: file.yml
+  when:
+    - _s.openspec_skills is not none
+    - github_only_files == '' or file_what in github_only_files.split(',')
+  loop: "{{ github_openspec_skills }}"
+  loop_control:
+    loop_var: _skill
+  vars:
+    file_what: openspec-skills
+    file_path: ".claude/skills/{{ _skill }}/SKILL.md"
+    file_present: "{{ _s.openspec_skills }}"
+    file_content: "{{ lookup('ansible.builtin.file', 'skills/' ~ _skill ~ '/SKILL.md', rstrip=false) }}"
+    file_message: "{{ _s.openspec_skills | ternary('Update', 'Remove') }} the OpenSpec architecture skills"
+
 # --- Dependency review (public repos only) ----------------------------------
 - name: "{{ repo_name }} | dependency-review workflow"
   ansible.builtin.include_tasks: file.yml

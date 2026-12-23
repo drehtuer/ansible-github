@@ -15,6 +15,7 @@ differences.
 | `group_vars/all/vault_claude.yml` | The Claude Code OAuth token for the Claude review. **Encrypted.** |
 | `roles/github_repo/tasks/` | What a "standard repo" is made of: settings, topics, Dependabot, immutable releases, Pages, rulesets, Claude review, prek, betterleaks. |
 | `roles/github_repo/templates/` | Files the playbook keeps in repos (the Claude review, prek, betterleaks, docs-check and dependency-review workflows). |
+| `roles/github_repo/files/skills/` | The [OpenSpec skills](#openspec-skills) the playbook keeps in repos. |
 | `roles/github_profile_readme/` | Writes the repository table (badges for latest release, open issues, PRs, build status) into the profile README (`<owner>/<owner>`). |
 | `filter_plugins/github.py` | Merging and validating settings, comparing them with GitHub. |
 | `github.yml` | The playbook. |
@@ -98,7 +99,7 @@ changed afterwards: the repository owns its content.
 | Merging | merge commit + rebase allowed, squash off; auto-merge on; always suggest updating PR branches; delete head branch on merge |
 | Commit messages | PR title + PR body |
 | Security | Dependabot alerts + security updates; secret scanning + push protection, private vulnerability reporting, CodeQL default setup, dependency review (public) |
-| Files | `README.adoc`, `.editorconfig`, `SECURITY.md` created when missing ([seed files](#seed-files)) |
+| Files | `README.adoc`, `.editorconfig`, `SECURITY.md` created when missing ([seed files](#seed-files)); the [OpenSpec skills](#openspec-skills) kept up to date |
 | Releases | immutable releases on |
 | GitHub Pages | built by GitHub Actions (public repos only) |
 | Default branch ruleset `main` | PR required (0 approvals, stale approvals dismissed on new commits, conversations must be resolved, extra approval for unattributed changes); the checks of the managed workflows (`prek`, `betterleaks`, `docs-check`, `dependency-review`) must pass; force pushes blocked; deletion blocked; merge methods follow the repo's merge settings |
@@ -404,6 +405,29 @@ github_repos:
 
 `docs_check: false` removes the workflow. ansible-drehtuer and
 ansible-workstation use it, for the same reason as `prek: false`.
+
+## OpenSpec skills
+
+OpenSpec plans requirements but not architecture. Every repo gets two skills
+in `.claude/skills/` that add it (standard `openspec_skills: true`):
+
+propose → `openspec-plan-architecture` → apply →
+`openspec-verify-architecture` → archive
+
+The first records building blocks, interfaces and state machines in the
+repo's architecture document before the implementation, the second checks the
+code against it afterwards.
+
+Change them in `roles/github_repo/files/skills/`, not in the repos: the next
+run overwrites changes made there. Both skills come in one pull request, from
+`ansible-github/openspec-skills`. To roll them out on their own:
+
+```sh
+ansible-playbook github.yml -e github_only_files=openspec-skills
+```
+
+`openspec_skills: false` removes them, `null` leaves them alone. OpenSpec's
+own skills are not managed here.
 
 ## Code scanning and dependency review
 
