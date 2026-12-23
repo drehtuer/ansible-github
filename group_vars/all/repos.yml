@@ -101,6 +101,16 @@ github_repos:
     description: RSS reader for Android
     topics: [android, rss, rss-reader, ai-coding]
 
+  NextAuthApp:
+    # No prek profile yet: the repo has no .pre-commit-config.yaml.
+    profiles: [homepage, claude-review]
+
+  NextTimeTrackerApp:
+    # No prek profile yet: the repo has no .pre-commit-config.yaml.
+    profiles: [homepage, claude-review]
+    description: Time tracker app for Android
+    topics: [android, time-tracker, ai-coding]
+
   # Web apps
 
   # The site (documentation + letter editor) is deployed for release tags.
