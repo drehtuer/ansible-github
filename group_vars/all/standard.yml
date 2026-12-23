@@ -125,6 +125,15 @@ github_repo_standard:
   #           their docs some other way, e.g. from `invoke lint`)
   docs_check: {}
 
+  # Skills for Claude Code that add an architecture step to the OpenSpec
+  # workflow, kept in .claude/skills/ (github_openspec_skills in
+  # roles/github_repo/defaults/main.yml). The repo's other skills are left
+  # alone.
+  #   true  = keep the skills
+  #   null  = not managed
+  #   false = make sure they are gone
+  openspec_skills: true
+
   # .github/workflows/dependency-review.yml: a pull request that adds a
   # dependency with a known vulnerability fails. Public repos only (private
   # ones need GitHub Advanced Security); ignored for private ones.

@@ -43,6 +43,13 @@ github_claude_token_warn_days: 330
 # come from branches named <prefix><file>.
 github_file_branch_prefix: ansible-github/
 
+# Skills every repository has in .claude/skills/ (standard setting
+# `openspec_skills`), from files/skills/<name>/SKILL.md. Taking a name off the
+# list leaves its file in the repositories.
+github_openspec_skills:
+  - openspec-plan-architecture
+  - openspec-verify-architecture
+
 # Files every repository has (standard setting `seed_files`). Each is created
 # when missing, empty or from `template`, and never changed afterwards.
 #   also:       other paths that count as the file (GitHub reads a security
