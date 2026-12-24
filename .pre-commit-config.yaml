@@ -1,9 +1,11 @@
 ---
-# Repository hygiene checks, run by prek (https://prek.j178.dev).
+# Managed by ansible-github (lint). Changes made here are overwritten by the
+# next playbook run; change the template in roles/github_repo/templates/lint/
+# or the settings of this repository in group_vars/all/ instead.
 #
-# `repo: builtin` hooks are prek's own implementations: nothing to download
-# and nothing to pin. `prek install` sets up the git hook; CI runs the same
-# config in .github/workflows/prek.yml (`prek run --all-files` reproduces it).
+# Hooks run by prek (https://prek.j178.dev). `repo: builtin` hooks are prek's
+# own: nothing to download or pin. `prek install` sets up the git hook,
+# `prek run --all-files` checks everything.
 repos:
   - repo: builtin
     hooks:
@@ -42,11 +44,8 @@ repos:
       # pushes to main, where it would always fail.
       - id: no-commit-to-branch
 
-  # GitHub Actions workflows, this repo's own and the rendered copies of the
-  # templates: actionlint checks syntax, expressions and the shell in `run:`
-  # blocks; zizmor checks security (unpinned actions, template injection,
-  # credentials left in .git, cache poisoning). Pinned by commit; Renovate's
-  # pre-commit manager moves SHA and version together.
+  # GitHub Actions workflows: actionlint checks syntax, expressions and the
+  # shell in `run:` blocks, zizmor checks security.
   - repo: https://github.com/rhysd/actionlint
     rev: 914e7df21a07ef503a81201c76d2b11c789d3fca  # frozen: v1.7.12
     hooks:
@@ -55,3 +54,10 @@ repos:
     rev: c7d31dc612dffdd4d3b2f2b88b9660d3ab057ee8  # frozen: v1.33.1
     hooks:
       - id: zizmor
+
+  # Python, configured in ruff.toml.
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: 580f4ecf88124e8226fb96231fe92f115d14b339  # frozen: v0.17.8
+    hooks:
+      - id: ruff-check
+      - id: ruff-format

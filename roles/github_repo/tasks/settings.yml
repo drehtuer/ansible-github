@@ -380,6 +380,26 @@
         file_content: "{{ lookup('ansible.builtin.template', 'claude-review.yml.j2') if _s.claude_review is mapping else '' }}"
         file_message: "{{ (_s.claude_review is mapping) | ternary('Add', 'Remove') }} automated Claude review"
 
+# --- Linter configuration ---------------------------------------------------
+# One pull request for all files, like the skills. Before the prek workflow,
+# which needs .pre-commit-config.yaml.
+- name: "{{ repo_name }} | Linter configuration"
+  ansible.builtin.include_tasks: file.yml
+  when:
+    - _lint_file.key == '' or _s.lint[_lint_file.key] is not none
+    - github_only_files == '' or file_what in github_only_files.split(',')
+  loop: "{{ github_lint_files + (_s.lint.obsolete | github_obsolete_files) }}"
+  loop_control:
+    loop_var: _lint_file
+    label: "{{ _lint_file.path }}"
+  vars:
+    file_what: lint-config
+    file_path: "{{ _lint_file.path }}"
+    file_present: "{{ _lint_file.key != '' }}"
+    file_content: >-
+      {{ lookup('ansible.builtin.template', 'lint/' ~ _lint_file.template) if _lint_file.key != '' else '' }}
+    file_message: Update the shared linter configuration
+
 # --- prek -------------------------------------------------------------------
 - name: "{{ repo_name }} | prek workflow"
   ansible.builtin.include_tasks: file.yml

@@ -67,8 +67,18 @@ github_lock_resource_files:
 #               a README.md
 github_seed_files:
   - {what: readme, path: README.adoc, instead_of: [README.md]}
-  - {what: editorconfig, path: .editorconfig}
   - what: security-policy
     path: SECURITY.md
     template: SECURITY.md.j2
     also: [.github/SECURITY.md, docs/SECURITY.md]
+
+# Linter configuration (standard setting `lint`): where each file goes and
+# the template in templates/lint/ it comes from.
+github_lint_files:
+  - {key: editorconfig, path: .editorconfig, template: editorconfig.j2}
+  - {key: pre_commit, path: .pre-commit-config.yaml, template: pre-commit-config.yaml.j2}
+  - {key: detekt, path: config/detekt/detekt.yml, template: detekt.yml.j2}
+  - {key: yamllint, path: .yamllint, template: yamllint.j2}
+  - {key: ansible_lint, path: .ansible-lint, template: ansible-lint.j2}
+  - {key: ruff, path: ruff.toml, template: ruff.toml.j2}
+  - {key: markdownlint, path: .markdownlint-cli2.jsonc, template: markdownlint-cli2.jsonc.j2}

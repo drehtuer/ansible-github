@@ -34,10 +34,38 @@ github_profiles:
   claude-review:
     claude_review: {}
 
-  # The prek workflow runs the repo's .pre-commit-config.yaml (hygiene
+  # The prek workflow runs the shared .pre-commit-config.yaml (hygiene
   # checks) on every pull request and push to main.
   prek:
     prek: {}
+    lint:
+      pre_commit: {}
+
+  # Kotlin apps. The build has to run ktlint and detekt itself, without
+  # detekt-formatting (see the README).
+  android:
+    lint:
+      detekt: {}
+      pre_commit:
+        hook_excludes:
+          # Room writes its schemas without a final newline.
+          end-of-file-fixer: /schemas/.+\.json$
+
+  # A Python application with its code in src/. Its CI runs ruff.
+  python-application:
+    lint:
+      ruff:
+        src: [src, tests]
+        extend_select: [N, RUF]
+        per_file_ignores:
+          "src/*/api/**": [B008]  # FastAPI's Depends() in defaults
+
+  # Ansible repositories, whose `invoke lint` runs the linters from uv.lock.
+  ansible:
+    lint:
+      yamllint: {}
+      ansible_lint: {}
+      ruff: {}
 
 # --- Repositories -----------------------------------------------------------
 github_repos:
@@ -45,11 +73,31 @@ github_repos:
   # written by automation, so commits go straight to main without a PR.
   drehtuer:
     profiles: [claude-review, prek]
+    lint:
+      pre_commit:
+        extra_repos:
+          # Whether the table is complete needs the GitHub API, so only CI
+          # checks that (check-repo-list.yml).
+          - repo: local
+            hooks:
+              - id: repo-list-order
+                name: repository list is sorted
+                entry: python3 .github/scripts/check_repo_list.py --offline
+                language: system
+                files: ^(README\.md|\.github/scripts/check_repo_list\.py)$
+                pass_filenames: false
     description: Profile README
     branch_protection: {enabled: false}
 
   ansible-github:
     profiles: [claude-review, prek]
+    lint:
+      ruff:
+        hook: true
+        # % formatting throughout the filters, older than this rule here.
+        ignore: [UP031]
+        # Standalone script copied into every repository.
+        exclude: [roles/github_repo/files/skills]
     description: GitHub configuration via Ansible
     topics: [ansible, github, ai-coding]
 
@@ -59,7 +107,9 @@ github_repos:
     # Its own CodeQL workflow (codeql.yml); GitHub doesn't run default setup
     # next to it.
     code_scanning_default_setup: null
-    profiles: [homepage, codeql, claude-review, prek]
+    profiles: [homepage, codeql, claude-review, prek, android]
+    lint:
+      pre_commit: {exclude: '^design/(.*\.dc\.html$|_ds/)'}  # design tool exports
     description: Android app to pick a starting player, teams, or player order
     topics: [android, boardgame, choices, ai-coding]
     branch_protection:
@@ -69,7 +119,11 @@ github_repos:
     # Its own CodeQL workflow (codeql.yml); GitHub doesn't run default setup
     # next to it.
     code_scanning_default_setup: null
-    profiles: [homepage, claude-review, prek]
+    profiles: [homepage, claude-review, prek, android]
+    lint:
+      pre_commit: {exclude: '^design/(.*\.dc\.html$|_ds/)'}  # design tool exports
+      markdownlint:
+        ignore: ["design/_ds/**", "**/.cxx/**", "**/.gradle/**", "**/.worktrees/**"]
     description: A dice roller for Android
     topics: [boardgame, dice, dice-roller, tabletop, android, ai-coding, 3d-rendering, physics-simulation]
 
@@ -78,7 +132,9 @@ github_repos:
     # dependency review.
     code_scanning_default_setup: null
     dependency_review: null
-    profiles: [homepage, claude-review, prek]
+    profiles: [homepage, claude-review, prek, android]
+    lint:
+      detekt: {version: 2}
     description: Gallery app for Android
     topics: [ai-coding, android, gallery-viewer, nextcloud, osm]
 
@@ -86,28 +142,32 @@ github_repos:
     # Its own CodeQL workflow (codeql.yml); GitHub doesn't run default setup
     # next to it.
     code_scanning_default_setup: null
-    profiles: [homepage, claude-review, prek]
+    profiles: [homepage, claude-review, prek, android]
     description: An alarm clock for Android that takes alarms from calendar entries
     topics: [ai-coding, alarm-clock, android, calendar]
 
   podsiloApp:
-    profiles: [homepage, codeql, claude-review, prek]
+    profiles: [homepage, codeql, claude-review, prek, android]
+    lint:
+      yamllint: {line_length: 120}
+      obsolete: [.yamllint.yml]
     description: Podcast catcher app for Android that uses Nextcloud's gPodder backend.
     homepage: https://drehtuer.github.io/podsilo/
     topics: [android, nextcloud, podcast, podcast-client, ai-coding]
 
   NextRssApp:
-    profiles: [homepage, claude-review, prek]
+    profiles: [homepage, claude-review, prek, android]
+    lint:
+      markdownlint: {}
+      obsolete: [.markdownlint-cli2.yaml]
     description: RSS reader for Android
     topics: [android, rss, rss-reader, ai-coding]
 
   NextAuthApp:
-    # No prek profile yet: the repo has no .pre-commit-config.yaml.
-    profiles: [homepage, claude-review]
+    profiles: [homepage, claude-review, prek, android]
 
   NextTimeTrackerApp:
-    # No prek profile yet: the repo has no .pre-commit-config.yaml.
-    profiles: [homepage, claude-review]
+    profiles: [homepage, claude-review, prek, android]
     description: Time tracker app for Android
     topics: [android, time-tracker, ai-coding]
 
@@ -116,6 +176,8 @@ github_repos:
   # The site (documentation + letter editor) is deployed for release tags.
   NextLetter:
     profiles: [homepage, claude-review, prek]
+    lint:
+      pre_commit: {exclude: ^vendor/}
     description: Write DIN 5008 letters in AsciiDoc and print them as PDF, right in the browser
     pages: {deploy_tags: ["v*"]}
     topics: [asciidoc, din-5008, letter, pdf, nextcloud, ai-coding]
@@ -131,7 +193,30 @@ github_repos:
     pages: false
 
   ansible-drehtuer:
-    profiles: [homepage, claude-review]
+    profiles: [homepage, claude-review, ansible]
+    lint:
+      editorconfig:
+        extra: |
+          # Encrypted or generated: kept byte for byte.
+          [{*.aes256,roles/sshd/files/moduli,roles/sshd/keys/**}]
+          indent_size = unset
+          insert_final_newline = unset
+          trim_trailing_whitespace = unset
+      pre_commit:
+        check_only: true
+        workflows: false        # `invoke lint` runs actionlint and zizmor
+        hook_excludes:
+          # The template task sets the deployed mode.
+          check-shebang-scripts-are-executable: \.j2$
+      yamllint: {ignore: [log/, vault/, public/, roles/sshd/keys/]}
+      ansible_lint:
+        offline: true
+        exclude: [.devcontainer/devcontainer.json, log/, antora-playbook.yml, public/, vault/]
+      ruff:
+        target_version: py312   # modules run on the servers' Python
+        extend_select: [N, D]
+        ignore: [D200, D203, D205, D212]
+        exclude: [.adoc, .devcontainer, .vscode, doc]
     # prek, the secret scan and the docs checks run from `invoke lint` (its
     # CLAUDE.adoc rules out CI-only commands), so there must be no separate
     # workflows for them.
@@ -142,7 +227,47 @@ github_repos:
     topics: [ansible, server, setup, ai-coding]
 
   ansible-workstation:
-    profiles: [homepage, claude-review]
+    profiles: [homepage, claude-review, ansible]
+    lint:
+      editorconfig:
+        extra: |
+          [.gitkeep]
+          insert_final_newline = false
+
+          # Signing keys, kept as served.
+          [roles/*/files/*.asc]
+          trim_trailing_whitespace = false
+      pre_commit:
+        workflows: false        # `invoke lint` runs actionlint and zizmor
+        hook_excludes:
+          trailing-whitespace: ^roles/[^/]+/files/.+\.asc$
+          end-of-file-fixer: ^roles/[^/]+/files/.+\.asc$
+        extra_repos:
+          # From the project's .venv, so the versions are those in uv.lock.
+          - repo: local
+            hooks:
+              - id: ruff
+                name: ruff check
+                entry: uv run ruff check --force-exclude
+                language: system
+                types_or: [python, pyi]
+              - id: ruff-format
+                name: ruff format
+                entry: uv run ruff format --force-exclude
+                language: system
+                types_or: [python, pyi]
+              - id: yamllint
+                name: yamllint
+                entry: uv run yamllint
+                language: system
+                types: [yaml]
+      ansible_lint: {exclude: [antora-playbook.yml]}
+      ruff:
+        extend_select: [S, RUF]
+        ignore: [S404]          # tasks.py imports subprocess on purpose
+        per_file_ignores:
+          tasks.py: [S603, S607]  # invoke shells out by design
+        exclude: ["roles/*/files"]
     # prek, the secret scan and the docs checks run from `invoke lint` (its
     # CLAUDE.adoc rules out CI-only commands), so there must be no separate
     # workflows for them.
@@ -153,15 +278,55 @@ github_repos:
     topics: [ansible, dotfiles, setup, ai-coding]
 
   ansible-homeassistant:
-    # No prek profile yet: the repo has no .pre-commit-config.yaml.
-    profiles: [claude-review]
+    profiles: [claude-review, prek, ansible]
+    # lint.yml runs these two through `invoke lint`.
+    prek: {skip: [yamllint, ansible-lint]}
+    lint:
+      pre_commit:
+        exclude: ^vendor/
+        hook_excludes:
+          # A signing key, kept as served.
+          trailing-whitespace: ^roles/[^/]+/files/.+\.asc$
+          # Its task sets the deployed mode.
+          check-shebang-scripts-are-executable: ^roles/network/files/avahi-name-check\.sh$
+        extra_repos:
+          # From the project's .venv, so the versions are those in uv.lock.
+          - repo: local
+            hooks:
+              - id: yamllint
+                name: yamllint
+                entry: uv run yamllint --strict
+                language: system
+                types: [yaml]
+                exclude: ^(vendor|openspec)/
+              - id: ansible-lint
+                name: ansible-lint
+                # Lints without the vault password, like `invoke lint`.
+                entry: env ANSIBLE_VAULT_PASSWORD_FILE=tests/data/placeholder-vault-password uv run ansible-lint
+                language: system
+                pass_filenames: false
+                files: ^(playbooks|roles|host_vars|inventory\.yml|requirements\.yml)
+      yamllint: {ignore: [vendor/, openspec/]}
+      ansible_lint: {exclude: [vendor/]}
+      ruff: {hook: true, exclude: [vendor]}  # `invoke lint` doesn't run ruff
     description: >-
       Ansible scripts to setup HomeAssistant on a raspberry pi. Double as audio
       player (bluetooth, UPnP, HiFi Berry).
     topics: [ansible, home-assistant, raspberry-pi, hifiberry, setup]
 
   ansible-pihole:
-    profiles: [claude-review]
+    profiles: [claude-review, ansible]
+    lint:
+      pre_commit:
+        check_only: true
+        workflows: false        # `invoke lint` runs actionlint and zizmor
+      yamllint: {ignore: [openspec/]}
+      ruff:
+        target_version: py311   # modules run on the Pi's Python
+        extend_select: [N, D]
+        ignore: [D200, D203, D205, D212]
+        per_file_ignores:
+          "roles/*/library/*.py": [E402]
     # prek runs from `invoke lint`, which its lint.yml calls. The secret scan
     # and the docs checks (OpenSpec) are not part of that in CI, so their
     # workflows stay on.
@@ -173,6 +338,11 @@ github_repos:
 
   AutomaticRecordDigitalizer:
     profiles: [homepage, claude-review, prek]
+    lint:
+      pre_commit: {exclude: '^cad/(export/|cycle\.json$)'}  # generated
+      ruff: {target_version: py311}
+      markdownlint: {disable: [MD034]}
+      obsolete: [.markdownlint-cli2.yaml]
     description: A contraption to automatically and unsupervised record vinyl records DIY with AI
     topics: [automation, contraption, recording, vinyl]
     branch_protection:

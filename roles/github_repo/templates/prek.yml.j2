@@ -38,4 +38,4 @@ jobs:
         env:
           # no-commit-to-branch guards local commits to main; this job also
           # runs on pushes to main, where it would always fail.
-          SKIP: no-commit-to-branch
+          SKIP: {{ (['no-commit-to-branch'] + _s.prek.skip) | join(',') }}
