@@ -7,6 +7,11 @@ extends: default
 rules:
   line-length:
     max: {{ _s.lint.yamllint.line_length }}
+{% if _s.lint.yamllint.indent %}
+  indentation:
+    spaces: {{ _s.lint.yamllint.indent }}
+    indent-sequences: true
+{% endif %}
   # GitHub Actions' `on:` key is not a boolean.
   truthy:
     allowed-values: ["true", "false"]
