@@ -35,6 +35,10 @@ style:
     max: 3
     # Guard clauses (check, return early, carry on) are not what this is after.
     excludeGuardClauses: true
+  StringShouldBeRawString:
+    # A raw string cannot spell out a tab.
+    ignoredCharacters:
+      - '\t'
 {% if _s.lint.detekt.version == 1 %}
   UnusedPrivateMember:
 {% else %}
