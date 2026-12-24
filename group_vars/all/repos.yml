@@ -197,6 +197,13 @@ github_repos:
     lint:
       editorconfig:
         extra: |
+          # Scripts, templates and service configuration use two spaces here.
+          [*.{sh,j2,conf,cf,inc,sieve}]
+          indent_size = 2
+
+          [*.sh]
+          max_line_length = 80
+
           # Encrypted or generated: kept byte for byte.
           [*.aes256]
           indent_size = unset
