@@ -43,7 +43,9 @@ def resources():
 
 
 def lock_path(resource):
-    return f"/tmp/{resource}-in-use"
+    # /tmp on purpose: all agents have to find the file. It holds no secret,
+    # its name comes from resources.txt, and symlinks are never followed.
+    return f"/tmp/{resource}-in-use"  # NOSONAR
 
 
 @contextmanager
@@ -97,39 +99,50 @@ def agent_gone():
     return pid.isdigit() and not os.path.exists(f"/proc/{pid}")
 
 
+def try_lock(path, agent):
+    """Lock the resource if it is free.
+
+    Return who had it before ("" if it was free) and, if that is another agent,
+    an inotify descriptor that reports the next change of the lock file.
+    """
+    with opened(path) as fd:
+        holder = read_id(fd)
+        if not holder:
+            write_id(fd, agent)
+            if read_id(fd) != agent:
+                sys.exit(f"{path}: could not write the id")
+        if holder in ("", agent):
+            return holder, None
+        # Watch before the flock is gone, so that no change is missed.
+        return holder, watch(fd)
+
+
+def wait_for_change(notify, deadline):
+    """Wait for a change of the lock file; False if the time is up."""
+    try:
+        left = None if deadline is None else max(0, deadline - time.monotonic())
+        return bool(select.select([notify], [], [], left)[0])
+    finally:
+        os.close(notify)
+
+
 def acquire(resource, agent, timeout):
-    path = lock_path(resource)
     deadline = None if timeout is None else time.monotonic() + timeout
     announced = None
     while True:
         # A waiter that outlived its agent must not take the resource.
         if agent_gone():
             sys.exit("The agent that was waiting has ended.")
-        with opened(path) as fd:
-            holder = read_id(fd)
-            if not holder:
-                write_id(fd, agent)
-                if read_id(fd) != agent:
-                    sys.exit(f"{path}: could not write the id")
-                print(f"{resource}: locked by you ({agent})")
-                return 0
-            if holder == agent:
-                print(f"{resource}: already locked by you ({agent})")
-                return 0
-            # Watch before the flock is gone, so that no change is missed.
-            notify = watch(fd)
-        try:
-            if holder != announced:
-                print(f"{resource}: in use by {holder}", flush=True)
-                announced = holder
-            left = None if deadline is None else deadline - time.monotonic()
-            if left is not None and left <= 0:
-                return BUSY
-            if not select.select([notify], [], [], left)[0]:
-                print(f"{resource}: still in use by {holder}, gave up")
-                return BUSY
-        finally:
-            os.close(notify)
+        holder, notify = try_lock(lock_path(resource), agent)
+        if notify is None:
+            already = "already " if holder else ""
+            print(f"{resource}: {already}locked by you ({agent})")
+            return 0
+        if holder != announced:
+            print(f"{resource}: in use by {holder}", flush=True)
+            announced = holder
+        if not wait_for_change(notify, deadline):
+            return BUSY
 
 
 def release(resource, agent):
@@ -149,11 +162,13 @@ def release(resource, agent):
 def status(names):
     for name in names:
         try:
-            with open(lock_path(name)) as file:
-                holder = file.read().strip()
-                since = time.localtime(os.fstat(file.fileno()).st_mtime)
+            fd = os.open(lock_path(name), os.O_RDONLY | os.O_NOFOLLOW)
         except FileNotFoundError:
             holder = ""
+        else:
+            holder = read_id(fd)
+            since = time.localtime(os.fstat(fd).st_mtime)
+            os.close(fd)
         if holder:
             print(f"{name}: in use by {holder} since {time.strftime('%F %T', since)}")
         else:
@@ -182,14 +197,16 @@ def main():
         for name, description in known.items():
             print(f"{name}  {description}")
         return 0
+    # The name as resources.txt has it, so that no path is built from input.
+    names = [name for name in known if args.resource in (None, name)]
     if args.command == "status":
-        return status([args.resource] if args.resource else known)
+        return status(names)
     agent = (args.id or "").strip()
     if not agent or "\n" in agent or len(agent) > 200:
         parser.error("a unique one-line --id is needed")
     if args.command == "acquire":
-        return acquire(args.resource, agent, args.timeout)
-    return release(args.resource, agent)
+        return acquire(names[0], agent, args.timeout)
+    return release(names[0], agent)
 
 
 if __name__ == "__main__":
