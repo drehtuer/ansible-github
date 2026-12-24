@@ -18,6 +18,8 @@ naming:
   FunctionNaming:
     # PascalCase, like in .editorconfig.
     ignoreAnnotated: ["Composable"]
+    # Test names are sentences. detekt's own list misses androidHostTest.
+    excludes: ["**/test/**", "**/*Test/**"]
   TopLevelPropertyNaming:
     # Compose constants are PascalCase, others UPPER_CASE.
     constantPattern: "[A-Z][_A-Za-z0-9]*"
