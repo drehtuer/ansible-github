@@ -220,7 +220,11 @@ github_repos:
         hook_excludes:
           # The template task sets the deployed mode.
           check-shebang-scripts-are-executable: \.j2$
-      yamllint: {ignore: [log/, vault/, public/, roles/sshd/keys/]}
+      yamllint:
+        indent: 2
+        # Gitignored: run logs, secrets, unencrypted keys, the rendered site
+        # and the test VMs.
+        ignore: [log/, vault/, public/, roles/sshd/keys/, roles/nsd/keys/, roles/wireguard/keys/, kvm/]
       ansible_lint:
         offline: true
         exclude: [.devcontainer/devcontainer.json, log/, antora-playbook.yml, public/, vault/]

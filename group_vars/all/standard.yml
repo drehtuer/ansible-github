@@ -122,7 +122,9 @@ github_repo_standard:
     pre_commit: null
     # config/detekt/detekt.yml. Options: version (major, default 1)
     detekt: null
-    # .yamllint. Options: line_length (80), ignore (paths)
+    # .yamllint. Options: line_length (80), ignore (paths),
+    #   indent: spaces per level, list items indented below their key
+    #   (default null = any consistent indentation)
     yamllint: null
     # .ansible-lint. Options: offline, exclude (paths)
     ansible_lint: null

@@ -64,7 +64,8 @@ LINT_DEFAULTS = {
     },
     # Major version: 2 renamed some rules.
     "detekt": {"version": 1},
-    "yamllint": {"line_length": 80, "ignore": []},
+    # indent: spaces per level; null accepts any consistent indentation.
+    "yamllint": {"line_length": 80, "indent": None, "ignore": []},
     "ansible_lint": {"offline": False, "exclude": []},
     "ruff": {
         "hook": False,
