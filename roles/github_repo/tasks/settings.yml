@@ -437,6 +437,23 @@
     file_content: "{{ lookup('ansible.builtin.file', 'skills/' ~ _skill ~ '/SKILL.md', rstrip=false) }}"
     file_message: "{{ _s.openspec_skills | ternary('Update', 'Remove') }} the OpenSpec architecture skills"
 
+# --- lock-resource skill ----------------------------------------------------
+# One pull request for all files, like the OpenSpec skills.
+- name: "{{ repo_name }} | lock-resource skill"
+  ansible.builtin.include_tasks: file.yml
+  when:
+    - _s.lock_resource_skill is not none
+    - github_only_files == '' or file_what in github_only_files.split(',')
+  loop: "{{ github_lock_resource_files }}"
+  loop_control:
+    loop_var: _skill_file
+  vars:
+    file_what: lock-resource-skill
+    file_path: ".claude/skills/lock-resource/{{ _skill_file }}"
+    file_present: "{{ _s.lock_resource_skill }}"
+    file_content: "{{ lookup('ansible.builtin.file', 'skills/lock-resource/' ~ _skill_file, rstrip=false) }}"
+    file_message: "{{ _s.lock_resource_skill | ternary('Update', 'Remove') }} the lock-resource skill"
+
 # --- Dependency review (public repos only) ----------------------------------
 - name: "{{ repo_name }} | dependency-review workflow"
   ansible.builtin.include_tasks: file.yml

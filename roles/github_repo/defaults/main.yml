@@ -50,6 +50,14 @@ github_openspec_skills:
   - openspec-plan-architecture
   - openspec-verify-architecture
 
+# The files of the lock-resource skill (standard setting
+# `lock_resource_skill`), from files/skills/lock-resource/. Taking a name off
+# the list leaves its file in the repositories.
+github_lock_resource_files:
+  - SKILL.md
+  - lock_resource.py
+  - resources.txt
+
 # Files every repository has (standard setting `seed_files`). Each is created
 # when missing, empty or from `template`, and never changed afterwards.
 #   also:       other paths that count as the file (GitHub reads a security

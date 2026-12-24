@@ -15,7 +15,7 @@ differences.
 | `group_vars/all/vault_claude.yml` | The Claude Code OAuth token for the Claude review. **Encrypted.** |
 | `roles/github_repo/tasks/` | What a "standard repo" is made of: settings, topics, Dependabot, immutable releases, Pages, rulesets, Claude review, prek, betterleaks. |
 | `roles/github_repo/templates/` | Files the playbook keeps in repos (the Claude review, prek, betterleaks, docs-check and dependency-review workflows). |
-| `roles/github_repo/files/skills/` | The [OpenSpec skills](#openspec-skills) the playbook keeps in repos. |
+| `roles/github_repo/files/skills/` | The [OpenSpec skills](#openspec-skills) and the [lock-resource skill](#lock-resource-skill) the playbook keeps in repos. |
 | `roles/github_profile_readme/` | Writes the repository table (badges for latest release, open issues, PRs, build status) into the profile README (`<owner>/<owner>`). |
 | `filter_plugins/github.py` | Merging and validating settings, comparing them with GitHub. |
 | `github.yml` | The playbook. |
@@ -99,7 +99,7 @@ changed afterwards: the repository owns its content.
 | Merging | merge commit + rebase allowed, squash off; auto-merge on; always suggest updating PR branches; delete head branch on merge |
 | Commit messages | PR title + PR body |
 | Security | Dependabot alerts + security updates; secret scanning + push protection, private vulnerability reporting, CodeQL default setup, dependency review (public) |
-| Files | `README.adoc`, `.editorconfig`, `SECURITY.md` created when missing ([seed files](#seed-files)); the [OpenSpec skills](#openspec-skills) kept up to date |
+| Files | `README.adoc`, `.editorconfig`, `SECURITY.md` created when missing ([seed files](#seed-files)); the [OpenSpec skills](#openspec-skills) and the [lock-resource skill](#lock-resource-skill) kept up to date |
 | Releases | immutable releases on |
 | GitHub Pages | built by GitHub Actions (public repos only) |
 | Default branch ruleset `main` | PR required (0 approvals, stale approvals dismissed on new commits, conversations must be resolved, extra approval for unattributed changes); the checks of the managed workflows (`prek`, `betterleaks`, `docs-check`, `dependency-review`) must pass; force pushes blocked; deletion blocked; merge methods follow the repo's merge settings |
@@ -428,6 +428,29 @@ ansible-playbook github.yml -e github_only_files=openspec-skills
 
 `openspec_skills: false` removes them, `null` leaves them alone. OpenSpec's
 own skills are not managed here.
+
+## Lock-resource skill
+
+Agents that run in parallel must not test on the same phone at once. Every
+repo gets the skill `/lock-resource <resource name>` in
+`.claude/skills/lock-resource/` (standard `lock_resource_skill: true`). The
+agent that has a resource has its id in `/tmp/<resource name>-in-use`; the
+others wait until the file changes. `lock_resource.py` does the locking and
+needs only Python on Linux.
+
+The resources are listed in
+`roles/github_repo/files/skills/lock-resource/resources.txt`, so far
+`android-pixel10a`. Add new ones there, not in the repos: the next run
+overwrites changes made there. All files come in one pull request, from
+`ansible-github/lock-resource-skill`. To roll them out on their own:
+
+```sh
+ansible-playbook github.yml -e github_only_files=lock-resource-skill
+```
+
+`lock_resource_skill: false` removes the skill, `null` leaves it alone. The
+lock only works between agents that share `/tmp`: one in a container with its
+own `/tmp` does not see it.
 
 ## Code scanning and dependency review
 
