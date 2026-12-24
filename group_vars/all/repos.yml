@@ -198,7 +198,12 @@ github_repos:
       editorconfig:
         extra: |
           # Encrypted or generated: kept byte for byte.
-          [{*.aes256,roles/sshd/files/moduli,roles/sshd/keys/**}]
+          [*.aes256]
+          indent_size = unset
+          insert_final_newline = unset
+          trim_trailing_whitespace = unset
+
+          [roles/sshd/{files/moduli,keys/**}]
           indent_size = unset
           insert_final_newline = unset
           trim_trailing_whitespace = unset
@@ -230,7 +235,21 @@ github_repos:
     profiles: [homepage, claude-review, ansible]
     lint:
       editorconfig:
+        # `invoke lint` holds every file to a line cap (editorconfig-checker).
         extra: |
+          [*]
+          max_line_length = 80
+
+          [*.py]
+          max_line_length = 100
+
+          # Generated, copied from upstream or written by ansible-github.
+          [{uv.lock,requirements.txt,package-lock.json,*.hbs}]
+          max_line_length = off
+
+          [.claude/skills/**]
+          max_line_length = off
+
           [.gitkeep]
           insert_final_newline = false
 
@@ -308,7 +327,9 @@ github_repos:
                 files: ^(playbooks|roles|host_vars|inventory\.yml|requirements\.yml)
       yamllint: {ignore: [vendor/, openspec/]}
       ansible_lint: {exclude: [vendor/]}
-      ruff: {hook: true, exclude: [vendor]}  # `invoke lint` doesn't run ruff
+      ruff:
+        hook: true              # `invoke lint` doesn't run ruff
+        exclude: [vendor]
     description: >-
       Ansible scripts to setup HomeAssistant on a raspberry pi. Double as audio
       player (bluetooth, UPnP, HiFi Berry).
