@@ -1,0 +1,16 @@
+// Managed by ansible-github (lint). Changes made here are overwritten by the
+// next playbook run; change the template in roles/github_repo/templates/lint/
+// or the settings of this repository in group_vars/all/ instead.
+{
+  "config": {
+    "default": true,
+    "MD013": false,
+    "MD024": { "siblings_only": true },
+    "MD060": { "style": "compact" }{{ ',' if _s.lint.markdownlint.disable else '' }}
+{% for rule in _s.lint.markdownlint.disable %}
+    {{ rule | to_json }}: false{{ '' if loop.last else ',' }}
+{% endfor %}
+  },
+  "globs": ["**/*.md"],
+  "ignores": {{ (['**/node_modules/**', '**/build/**', '**/.venv/**', '.claude/worktrees/**'] + _s.lint.markdownlint.ignore) | to_json }}
+}

@@ -1,0 +1,45 @@
+# Managed by ansible-github (lint). Changes made here are overwritten by the
+# next playbook run; change the template in roles/github_repo/templates/lint/
+# or the settings of this repository in group_vars/all/ instead.
+{% set r = _s.lint.ruff %}
+{% if r.target_version %}
+target-version = {{ r.target_version | to_json }}
+{% endif %}
+line-length = 100
+indent-width = 4
+{% if r.src %}
+src = {{ r.src | to_json }}
+{% endif %}
+# The skill is a copy, kept up to date by ansible-github.
+extend-exclude = {{ (['.claude/skills/lock-resource'] + r.exclude) | to_json }}
+
+[lint]
+select = [
+  "E",    # pycodestyle errors
+  "W",    # pycodestyle warnings
+  "F",    # pyflakes
+  "I",    # import sorting
+  "B",    # bugbear
+  "UP",   # pyupgrade
+  "SIM",  # simplify
+{% for rule in r.extend_select %}
+  {{ rule | to_json }},
+{% endfor %}
+]
+ignore = [
+  "E501",  # the formatter decides line length
+{% for rule in r.ignore %}
+  {{ rule | to_json }},
+{% endfor %}
+]
+{% if r.per_file_ignores %}
+
+[lint.per-file-ignores]
+{% for path, rules in r.per_file_ignores.items() %}
+{{ path | to_json }} = {{ rules | to_json }}
+{% endfor %}
+{% endif %}
+
+[format]
+quote-style = "double"
+indent-style = "space"

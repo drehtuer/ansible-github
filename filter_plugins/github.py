@@ -11,17 +11,18 @@ PAGES_DEFAULTS = {
     "source_branch": "main",
     "source_path": "/",
     "cname": None,
-    "deploy_tags": None,   # tag patterns allowed to deploy; None = not managed
+    "deploy_tags": None,  # tag patterns allowed to deploy; None = not managed
 }
 PAGES_ENVIRONMENT = "github-pages"
 TEMPLATE_KEYS = {"owner", "repository", "include_all_branches"}
 PULL_REQUEST_CREATION = ("all", "collaborators_only")
 FORK_PR_APPROVAL = (
-    "first_time_contributors_new_to_github", "first_time_contributors",
+    "first_time_contributors_new_to_github",
+    "first_time_contributors",
     "all_external_contributors",
 )
 CLAUDE_REVIEW_DEFAULTS = {
-    "branches": None,   # PR target branches; None = the default branch
+    "branches": None,  # PR target branches; None = the default branch
     # Model for the review itself. None = the action's default (Opus 5.5).
     "model": "opus",
     # Model forced on every subagent the review plugin starts. None = the
@@ -34,7 +35,10 @@ CLAUDE_REVIEW_DEFAULTS = {
     "effort": "high",
 }
 CLAUDE_EFFORTS = ("low", "medium", "high", "xhigh", "max")
-PREK_DEFAULTS = {}      # no options yet: {} keeps the workflow as templated
+PREK_DEFAULTS = {
+    # Hooks CI leaves out, e.g. because another workflow already runs them.
+    "skip": [],
+}
 BETTERLEAKS_DEFAULTS = {}  # no options yet: {} keeps the workflow as templated
 DEPENDENCY_REVIEW_DEFAULTS = {
     # Lowest advisory severity that fails the pull request.
@@ -48,14 +52,59 @@ DOCS_CHECK_DEFAULTS = {
     "asciidoc": [":(glob)*.adoc"],
 }
 
+# Options of each file in the `lint` setting; null leaves the file alone.
+LINT_DEFAULTS = {
+    "editorconfig": {"extra": ""},
+    "pre_commit": {
+        "exclude": None,
+        "hook_excludes": {},
+        "check_only": False,
+        "workflows": True,
+        "extra_repos": [],
+    },
+    # Major version: 2 renamed some rules.
+    "detekt": {"version": 1},
+    "yamllint": {"line_length": 80, "ignore": []},
+    "ansible_lint": {"offline": False, "exclude": []},
+    "ruff": {
+        "hook": False,
+        "target_version": None,
+        "src": [],
+        "exclude": [],
+        "extend_select": [],
+        "ignore": [],
+        "per_file_ignores": {},
+    },
+    "markdownlint": {"disable": [], "ignore": []},
+}
+# The hooks whose template has a place for an exclude.
+LINT_HOOK_EXCLUDES = (
+    "trailing-whitespace",
+    "end-of-file-fixer",
+    "check-shebang-scripts-are-executable",
+)
+
 # Settings sent with PATCH /repos/{owner}/{repo}; key names match the API.
 REPO_FIELDS = [
-    "description", "homepage", "visibility", "is_template", "default_branch",
-    "has_issues", "has_wiki", "has_projects", "has_discussions",
-    "allow_merge_commit", "allow_squash_merge", "allow_rebase_merge",
-    "allow_auto_merge", "allow_update_branch", "delete_branch_on_merge",
-    "merge_commit_title", "merge_commit_message",
-    "squash_merge_commit_title", "squash_merge_commit_message",
+    "description",
+    "homepage",
+    "visibility",
+    "is_template",
+    "default_branch",
+    "has_issues",
+    "has_wiki",
+    "has_projects",
+    "has_discussions",
+    "allow_merge_commit",
+    "allow_squash_merge",
+    "allow_rebase_merge",
+    "allow_auto_merge",
+    "allow_update_branch",
+    "delete_branch_on_merge",
+    "merge_commit_title",
+    "merge_commit_message",
+    "squash_merge_commit_title",
+    "squash_merge_commit_message",
     "pull_request_creation_policy",
 ]
 # REPO_FIELDS where null means "not managed".
@@ -64,6 +113,7 @@ SECRET_SCANNING = ["secret_scanning", "secret_scanning_push_protection"]
 
 
 # --- helpers ----------------------------------------------------------------
+
 
 def _merge(base, override):
     if isinstance(base, dict) and isinstance(override, dict):
@@ -79,7 +129,8 @@ def _check_keys(path, value, allowed):
     if unknown:
         raise AnsibleFilterError(
             "%s: unknown setting(s) %s; allowed: %s"
-            % (path, ", ".join(sorted(unknown)), ", ".join(sorted(allowed))))
+            % (path, ", ".join(sorted(unknown)), ", ".join(sorted(allowed)))
+        )
 
 
 def _norm(value):
@@ -96,7 +147,8 @@ def _covers(current, desired):
     Extra keys GitHub adds to its responses are ignored."""
     if isinstance(desired, dict):
         return isinstance(current, dict) and all(
-            _covers(current.get(k), v) for k, v in desired.items())
+            _covers(current.get(k), v) for k, v in desired.items()
+        )
     return _norm(current) == _norm(desired)
 
 
@@ -106,6 +158,35 @@ def _show(value):
 
 # --- settings ---------------------------------------------------------------
 
+
+def _lint_settings(path, lint):
+    """Validate the `lint` setting and fill in the options left out."""
+    _check_keys(path, lint, set(LINT_DEFAULTS) | {"obsolete"})
+    out = {"obsolete": lint["obsolete"]}
+    for key, defaults in LINT_DEFAULTS.items():
+        value = lint[key]
+        if value is None:
+            out[key] = None
+            continue
+        where = "%s.%s" % (path, key)
+        if not isinstance(value, dict):
+            raise AnsibleFilterError(where + ": must be null or a dict")
+        _check_keys(where, value, defaults)
+        out[key] = _merge(defaults, value)
+        for option, default in defaults.items():
+            if default is not None and not isinstance(out[key][option], type(default)):
+                raise AnsibleFilterError(
+                    "%s.%s: must be a %s" % (where, option, type(default).__name__)
+                )
+    if out["pre_commit"]:
+        _check_keys(
+            path + ".pre_commit.hook_excludes",
+            out["pre_commit"]["hook_excludes"],
+            LINT_HOOK_EXCLUDES,
+        )
+    return out
+
+
 def github_settings(repo, name, standard, profiles):
     """Merge standard -> profiles -> repo entry and validate the result."""
     repo = dict(repo or {})
@@ -114,12 +195,14 @@ def github_settings(repo, name, standard, profiles):
         if profile not in profiles:
             raise AnsibleFilterError(
                 "%s: unknown profile '%s'; defined: %s"
-                % (name, profile, ", ".join(sorted(profiles))))
+                % (name, profile, ", ".join(sorted(profiles)))
+            )
         _check_keys("profile %s" % profile, profiles[profile] or {}, standard)
         merged = _merge(merged, profiles[profile] or {})
     _check_keys(name, repo, standard)
     merged = _merge(merged, repo)
 
+    merged["lint"] = _lint_settings(name + ".lint", merged["lint"])
     for section in ("branch_protection", "tag_protection"):
         _check_keys("%s.%s" % (name, section), merged[section], standard[section])
     if merged["template"] is not None:
@@ -130,8 +213,12 @@ def github_settings(repo, name, standard, profiles):
         if merged["pages"]["build_type"] not in ("workflow", "legacy"):
             raise AnsibleFilterError(name + ': pages.build_type must be "workflow" or "legacy"')
         tags = merged["pages"]["deploy_tags"]
-        if tags is not None and not (isinstance(tags, list) and all(isinstance(t, str) and t for t in tags)):
-            raise AnsibleFilterError(name + ": pages.deploy_tags must be null or a list of tag patterns")
+        if tags is not None and not (
+            isinstance(tags, list) and all(isinstance(t, str) and t for t in tags)
+        ):
+            raise AnsibleFilterError(
+                name + ": pages.deploy_tags must be null or a list of tag patterns"
+            )
     elif merged["pages"] not in (None, False):
         raise AnsibleFilterError(name + ": pages must be null, false or a dict")
     if isinstance(merged["claude_review"], dict):
@@ -144,11 +231,13 @@ def github_settings(repo, name, standard, profiles):
         if merged["claude_review"]["effort"] not in (None,) + CLAUDE_EFFORTS:
             raise AnsibleFilterError(
                 "%s: claude_review.effort must be null or one of %s"
-                % (name, ", ".join(CLAUDE_EFFORTS)))
+                % (name, ", ".join(CLAUDE_EFFORTS))
+            )
     elif merged["claude_review"] not in (None, False):
         raise AnsibleFilterError(name + ": claude_review must be null, false or a dict")
     if isinstance(merged["prek"], dict):
         _check_keys(name + ".prek", merged["prek"], PREK_DEFAULTS)
+        merged["prek"] = _merge(PREK_DEFAULTS, merged["prek"])
     elif merged["prek"] not in (None, False):
         raise AnsibleFilterError(name + ": prek must be null, false or a dict")
     if isinstance(merged["betterleaks"], dict):
@@ -160,10 +249,15 @@ def github_settings(repo, name, standard, profiles):
         merged["docs_check"] = _merge(DOCS_CHECK_DEFAULTS, merged["docs_check"])
         paths = merged["docs_check"]["asciidoc"]
         # Not empty: `git ls-files --` with no pathspec lists every file.
-        if not (isinstance(paths, list) and paths
-                and all(isinstance(p, str) and p and " " not in p for p in paths)):
+        if not (
+            isinstance(paths, list)
+            and paths
+            and all(isinstance(p, str) and p and " " not in p for p in paths)
+        ):
             raise AnsibleFilterError(
-                name + ": docs_check.asciidoc must be a non-empty list of git pathspecs without spaces")
+                name
+                + ": docs_check.asciidoc must be a non-empty list of git pathspecs without spaces"
+            )
     elif merged["docs_check"] not in (None, False):
         raise AnsibleFilterError(name + ": docs_check must be null, false or a dict")
     if merged["openspec_skills"] not in (None, True, False):
@@ -171,12 +265,17 @@ def github_settings(repo, name, standard, profiles):
     if merged["lock_resource_skill"] not in (None, True, False):
         raise AnsibleFilterError(name + ": lock_resource_skill must be null, true or false")
     if isinstance(merged["dependency_review"], dict):
-        _check_keys(name + ".dependency_review", merged["dependency_review"], DEPENDENCY_REVIEW_DEFAULTS)
-        merged["dependency_review"] = _merge(DEPENDENCY_REVIEW_DEFAULTS, merged["dependency_review"])
+        _check_keys(
+            name + ".dependency_review", merged["dependency_review"], DEPENDENCY_REVIEW_DEFAULTS
+        )
+        merged["dependency_review"] = _merge(
+            DEPENDENCY_REVIEW_DEFAULTS, merged["dependency_review"]
+        )
         if merged["dependency_review"]["fail_on_severity"] not in SEVERITIES:
             raise AnsibleFilterError(
                 "%s: dependency_review.fail_on_severity must be one of %s"
-                % (name, ", ".join(SEVERITIES)))
+                % (name, ", ".join(SEVERITIES))
+            )
     elif merged["dependency_review"] not in (None, False):
         raise AnsibleFilterError(name + ": dependency_review must be null, false or a dict")
     if merged["code_scanning_default_setup"] not in (None, True, False):
@@ -184,13 +283,17 @@ def github_settings(repo, name, standard, profiles):
     if merged["pull_request_creation_policy"] not in (None,) + PULL_REQUEST_CREATION:
         raise AnsibleFilterError(
             "%s: pull_request_creation_policy must be null or one of %s"
-            % (name, ", ".join(PULL_REQUEST_CREATION)))
+            % (name, ", ".join(PULL_REQUEST_CREATION))
+        )
     if merged["fork_pr_approval"] not in (None,) + FORK_PR_APPROVAL:
         raise AnsibleFilterError(
-            "%s: fork_pr_approval must be null or one of %s" % (name, ", ".join(FORK_PR_APPROVAL)))
+            "%s: fork_pr_approval must be null or one of %s" % (name, ", ".join(FORK_PR_APPROVAL))
+        )
     if merged["visibility"] not in ("public", "private"):
         raise AnsibleFilterError(name + ': visibility must be "public" or "private"')
-    if not (merged["allow_merge_commit"] or merged["allow_squash_merge"] or merged["allow_rebase_merge"]):
+    if not (
+        merged["allow_merge_commit"] or merged["allow_squash_merge"] or merged["allow_rebase_merge"]
+    ):
         raise AnsibleFilterError(name + ": at least one merge method must be allowed")
 
     if merged["rulesets_available"] is None:
@@ -205,8 +308,14 @@ def github_settings(repo, name, standard, profiles):
         merged["dependency_review"] = None
     merged["tag_protection"]["patterns"] = [
         p if p.startswith(("refs/", "~")) else "refs/tags/" + p
-        for p in merged["tag_protection"]["patterns"]]
+        for p in merged["tag_protection"]["patterns"]
+    ]
     return merged
+
+
+def github_obsolete_files(paths):
+    """Entries like github_lint_files for files to remove: no key."""
+    return [{"key": "", "path": path} for path in paths]
 
 
 def github_create_request(s, name, owner, is_org, api):
@@ -215,14 +324,19 @@ def github_create_request(s, name, owner, is_org, api):
     if s["template"]:
         t = s["template"]
         body = {
-            "owner": owner, "name": name, "description": s["description"],
+            "owner": owner,
+            "name": name,
+            "description": s["description"],
             "private": private,
             "include_all_branches": t.get("include_all_branches", False),
         }
         return {"url": "%s/repos/%s/%s/generate" % (api, t["owner"], t["repository"]), "body": body}
     body = {
-        "name": name, "description": s["description"], "homepage": s["homepage"],
-        "private": private, "auto_init": s["auto_init"],
+        "name": name,
+        "description": s["description"],
+        "homepage": s["homepage"],
+        "private": private,
+        "auto_init": s["auto_init"],
     }
     for key in ("gitignore_template", "license_template"):
         if s[key]:
@@ -312,19 +426,27 @@ def github_pages_tag_policies(s, env, policies, name):
     if env is not None:
         dbp = env.get("deployment_branch_policy")
         if dbp is None:
-            return None   # any branch or tag may deploy
+            return None  # any branch or tag may deploy
         if not dbp.get("custom_branch_policies"):
             raise AnsibleFilterError(
                 "%s: the %s environment only allows protected branches, so tags can't be "
-                "added. Switch it to \"Selected branches and tags\" in the repository settings."
-                % (name, PAGES_ENVIRONMENT))
+                'added. Switch it to "Selected branches and tags" in the repository settings.'
+                % (name, PAGES_ENVIRONMENT)
+            )
 
     want = list(dict.fromkeys(p["deploy_tags"]))
     have = {x["name"]: x["id"] for x in policies or [] if x.get("type") == "tag"}
     add = [t for t in want if t not in have]
     remove = [{"id": i, "name": n} for n, i in have.items() if n not in want]
-    changes = (["create environment with deployments from %s" % s["default_branch"]] if env is None else []) \
-        + ["allow tag %s" % t for t in add] + ["disallow tag %s" % r["name"] for r in remove]
+    changes = (
+        (
+            ["create environment with deployments from %s" % s["default_branch"]]
+            if env is None
+            else []
+        )
+        + ["allow tag %s" % t for t in add]
+        + ["disallow tag %s" % r["name"] for r in remove]
+    )
     if not changes:
         return None
     return {"create_env": env is None, "add": add, "remove": remove, "changes": changes}
@@ -332,10 +454,17 @@ def github_pages_tag_policies(s, env, policies, name):
 
 # --- rulesets ---------------------------------------------------------------
 
+
 def _merge_methods(s):
-    return [m for m, on in (("merge", s["allow_merge_commit"]),
-                            ("squash", s["allow_squash_merge"]),
-                            ("rebase", s["allow_rebase_merge"])) if on]
+    return [
+        m
+        for m, on in (
+            ("merge", s["allow_merge_commit"]),
+            ("squash", s["allow_squash_merge"]),
+            ("rebase", s["allow_rebase_merge"]),
+        )
+        if on
+    ]
 
 
 # The checks of the workflows this playbook manages: the setting that turns
@@ -343,9 +472,12 @@ def _merge_methods(s):
 # the default branch while the workflow is managed. Only GitHub Actions may
 # report them (its app id), so a status posted by anything else, a token in a
 # script for instance, doesn't count.
-MANAGED_CHECKS = (("prek", "prek"), ("betterleaks", "betterleaks"),
-                  ("docs_check", "docs-check"),
-                  ("dependency_review", "dependency-review"))
+MANAGED_CHECKS = (
+    ("prek", "prek"),
+    ("betterleaks", "betterleaks"),
+    ("docs_check", "docs-check"),
+    ("dependency_review", "dependency-review"),
+)
 GITHUB_ACTIONS_APP_ID = 15368
 
 
@@ -358,10 +490,13 @@ def _required_checks(s, workflows_on_default):
     bp = s["branch_protection"]
     checks = [{"context": c} for c in bp["required_status_checks"]]
     if bp["require_managed_checks"]:
-        checks += [{"context": job, "integration_id": GITHUB_ACTIONS_APP_ID}
-                   for key, job in MANAGED_CHECKS
-                   if isinstance(s[key], dict) and job not in bp["required_status_checks"]
-                   and job + ".yml" in workflows_on_default]
+        checks += [
+            {"context": job, "integration_id": GITHUB_ACTIONS_APP_ID}
+            for key, job in MANAGED_CHECKS
+            if isinstance(s[key], dict)
+            and job not in bp["required_status_checks"]
+            and job + ".yml" in workflows_on_default
+        ]
     return checks
 
 
@@ -382,35 +517,58 @@ def github_ruleset(s, kind, workflows_on_default=()):
         if bp["required_linear_history"]:
             rules.append({"type": "required_linear_history"})
         if bp["require_pull_request"]:
-            rules.append({"type": "pull_request", "parameters": {
-                "allowed_merge_methods": _merge_methods(s),
-                "required_approving_review_count": bp["required_approving_review_count"],
-                "dismiss_stale_reviews_on_push": bp["dismiss_stale_reviews_on_push"],
-                "required_review_thread_resolution": bp["required_review_thread_resolution"],
-                "require_extra_approval_for_unattributed_changes":
-                    bp["require_extra_approval_for_unattributed_changes"],
-                "require_code_owner_review": False,
-                "require_last_push_approval": False,
-                "required_reviewers": [],
-            }})
+            rules.append(
+                {
+                    "type": "pull_request",
+                    "parameters": {
+                        "allowed_merge_methods": _merge_methods(s),
+                        "required_approving_review_count": bp["required_approving_review_count"],
+                        "dismiss_stale_reviews_on_push": bp["dismiss_stale_reviews_on_push"],
+                        "required_review_thread_resolution": bp[
+                            "required_review_thread_resolution"
+                        ],
+                        "require_extra_approval_for_unattributed_changes": bp[
+                            "require_extra_approval_for_unattributed_changes"
+                        ],
+                        "require_code_owner_review": False,
+                        "require_last_push_approval": False,
+                        "required_reviewers": [],
+                    },
+                }
+            )
         checks = _required_checks(s, workflows_on_default)
         if checks:
-            rules.append({"type": "required_status_checks", "parameters": {
-                "required_status_checks": checks,
-                "strict_required_status_checks_policy": False,
-                "do_not_enforce_on_create": False,
-            }})
+            rules.append(
+                {
+                    "type": "required_status_checks",
+                    "parameters": {
+                        "required_status_checks": checks,
+                        "strict_required_status_checks_policy": False,
+                        "do_not_enforce_on_create": False,
+                    },
+                }
+            )
         rules.extend(deepcopy(bp["extra_rules"]))
-        return {"name": bp["name"], "target": "branch", "enforcement": "active",
-                "conditions": {"ref_name": {"include": ["~DEFAULT_BRANCH"], "exclude": []}},
-                "bypass_actors": [], "rules": rules}
+        return {
+            "name": bp["name"],
+            "target": "branch",
+            "enforcement": "active",
+            "conditions": {"ref_name": {"include": ["~DEFAULT_BRANCH"], "exclude": []}},
+            "bypass_actors": [],
+            "rules": rules,
+        }
     if kind == "tag":
         tp = s["tag_protection"]
         if not tp["enabled"]:
             return None
-        return {"name": tp["name"], "target": "tag", "enforcement": "active",
-                "conditions": {"ref_name": {"include": list(tp["patterns"]), "exclude": []}},
-                "bypass_actors": [], "rules": [{"type": "deletion"}, {"type": "non_fast_forward"}]}
+        return {
+            "name": tp["name"],
+            "target": "tag",
+            "enforcement": "active",
+            "conditions": {"ref_name": {"include": list(tp["patterns"]), "exclude": []}},
+            "bypass_actors": [],
+            "rules": [{"type": "deletion"}, {"type": "non_fast_forward"}],
+        }
     raise AnsibleFilterError("unknown ruleset kind " + kind)
 
 
@@ -433,7 +591,10 @@ def github_ruleset_diff(desired, current):
         if current.get(key) != desired[key]:
             changes.append("%s: %s -> %s" % (key, current.get(key), desired[key]))
     if not _covers(current.get("conditions"), desired["conditions"]):
-        changes.append("conditions: %s -> %s" % (_show(current.get("conditions")), _show(desired["conditions"])))
+        changes.append(
+            "conditions: %s -> %s"
+            % (_show(current.get("conditions")), _show(desired["conditions"]))
+        )
     if _norm(current.get("bypass_actors") or []) != _norm(desired["bypass_actors"]):
         changes.append("bypass_actors: %s -> []" % _show(current.get("bypass_actors")))
 
@@ -448,7 +609,9 @@ def github_ruleset_diff(desired, current):
             for key, value in want[rule].items():
                 current_value = (have[rule] or {}).get(key)
                 if not _covers(current_value, value):
-                    changes.append("rule %s.%s: %s -> %s" % (rule, key, _show(current_value), _show(value)))
+                    changes.append(
+                        "rule %s.%s: %s -> %s" % (rule, key, _show(current_value), _show(value))
+                    )
     return changes
 
 
@@ -463,14 +626,15 @@ def github_readme_update(text, section, heading=""):
     block = "%s\n%s\n%s" % (README_BEGIN, section.strip(), README_END)
     start, end = text.find(README_BEGIN), text.find(README_END)
     if start != -1 and end > start:
-        return text[:start] + block + text[end + len(README_END):]
+        return text[:start] + block + text[end + len(README_END) :]
     return text.rstrip() + "\n\n" + (heading.strip() + "\n\n" if heading else "") + block + "\n"
 
 
-class FilterModule(object):
+class FilterModule:
     def filters(self):
         return {
             "github_settings": github_settings,
+            "github_obsolete_files": github_obsolete_files,
             "github_create_request": github_create_request,
             "github_repo_diff": github_repo_diff,
             "github_pages_diff": github_pages_diff,

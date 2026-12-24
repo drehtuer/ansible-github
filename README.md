@@ -14,7 +14,7 @@ differences.
 | `group_vars/all/vault.yml` | The private repositories. **Encrypted** with `ansible-vault`, so their names stay private. |
 | `group_vars/all/vault_claude.yml` | The Claude Code OAuth token for the Claude review. **Encrypted.** |
 | `roles/github_repo/tasks/` | What a "standard repo" is made of: settings, topics, Dependabot, immutable releases, Pages, rulesets, Claude review, prek, betterleaks. |
-| `roles/github_repo/templates/` | Files the playbook keeps in repos (the Claude review, prek, betterleaks, docs-check and dependency-review workflows). |
+| `roles/github_repo/templates/` | Files the playbook keeps in repos (the Claude review, prek, betterleaks, docs-check and dependency-review workflows) and, in `lint/`, the [linter configuration](#linter-configuration). |
 | `roles/github_repo/files/skills/` | The [OpenSpec skills](#openspec-skills) and the [lock-resource skill](#lock-resource-skill) the playbook keeps in repos. |
 | `roles/github_profile_readme/` | Writes the repository table (badges for latest release, open issues, PRs, build status) into the profile README (`<owner>/<owner>`). |
 | `filter_plugins/github.py` | Merging and validating settings, comparing them with GitHub. |
@@ -66,12 +66,12 @@ below) and `template: {owner: ..., repository: ...}`.
 
 ### Seed files
 
-Every repository has a `README.adoc`, an `.editorconfig` and a `SECURITY.md`
+Every repository has a `README.adoc` and a `SECURITY.md`
 (`seed_files: true`, the list is `github_seed_files` in
 `roles/github_repo/defaults/main.yml`). A missing one is created, and never
 changed afterwards: the repository owns its content.
 
-- **A new repository** gets an empty `README.adoc` and `.editorconfig` and
+- **A new repository** gets an empty `README.adoc` and
   the default `SECURITY.md` as its first commit, straight to the default
   branch, before its ruleset requires pull requests. That is why `auto_init`
   defaults to `false`: it would add GitHub's `README.md`.
@@ -99,7 +99,7 @@ changed afterwards: the repository owns its content.
 | Merging | merge commit + rebase allowed, squash off; auto-merge on; always suggest updating PR branches; delete head branch on merge |
 | Commit messages | PR title + PR body |
 | Security | Dependabot alerts + security updates; secret scanning + push protection, private vulnerability reporting, CodeQL default setup, dependency review (public) |
-| Files | `README.adoc`, `.editorconfig`, `SECURITY.md` created when missing ([seed files](#seed-files)); the [OpenSpec skills](#openspec-skills) and the [lock-resource skill](#lock-resource-skill) kept up to date |
+| Files | `README.adoc`, `SECURITY.md` created when missing ([seed files](#seed-files)); the [linter configuration](#linter-configuration), the [OpenSpec skills](#openspec-skills) and the [lock-resource skill](#lock-resource-skill) kept up to date |
 | Releases | immutable releases on |
 | GitHub Pages | built by GitHub Actions (public repos only) |
 | Default branch ruleset `main` | PR required (0 approvals, stale approvals dismissed on new commits, conversations must be resolved, extra approval for unattributed changes); the checks of the managed workflows (`prek`, `betterleaks`, `docs-check`, `dependency-review`) must pass; force pushes blocked; deletion blocked; merge methods follow the repo's merge settings |
@@ -307,19 +307,59 @@ Write access is still the boundary: a collaborator who can push a branch can
 change a workflow and read a secret. Invite only people you would give the
 token to.
 
+## Linter configuration
+
+The linters and analyzers use the same rules and one code style everywhere.
+The files come from `roles/github_repo/templates/lint/` and are overwritten
+as a whole, so a repo's own settings belong in its entry here, not in the file:
+
+| `lint` key | File | Turned on by |
+| --- | --- | --- |
+| `editorconfig` | `.editorconfig` (also configures ktlint) | the standard |
+| `pre_commit` | `.pre-commit-config.yaml` | `prek`, `android` or the repo's entry |
+| `detekt` | `config/detekt/detekt.yml` | `android` |
+| `yamllint`, `ansible_lint` | `.yamllint`, `.ansible-lint` | `ansible` |
+| `ruff` | `ruff.toml` | `ansible` or the repo's entry |
+| `markdownlint` | `.markdownlint-cli2.jsonc` | per repo |
+
+`null` leaves a file alone, `{}` keeps it as templated. The options (excludes,
+extra hooks, extra rules) are listed in `group_vars/all/standard.yml`.
+`lint.obsolete` lists files the shared ones replace; they are removed.
+
+The style: LF, UTF-8, 4 spaces (2 for YAML, JSON, TOML, Markdown and web
+files). Kotlin has 120 columns and ktlint's `android_studio` style; Python has
+100 columns and double quotes.
+
+All files of a repo arrive in one pull request, from the branch
+`ansible-github/lint-config`. If its checks fail, push the fixes to that branch:
+the playbook leaves an open pull request alone while its files are as wanted.
+Merge it before the one that adds the prek workflow, which needs the config.
+
+What stays in the repos:
+
+- **Tool versions, Android Lint options and running ktlint and detekt** are
+  part of the Gradle build. It must not load `detekt-formatting`: ktlint alone
+  decides formatting.
+- **Baselines** (`detekt-baseline.xml`, `ktlint-baseline.xml`) list that repo's
+  old findings.
+- **`[tool.ruff]` in `pyproject.toml`** is ignored next to `ruff.toml` and
+  should be deleted.
+- **Renovate's `pre-commit` manager** should be off there. The hook versions
+  are updated in the template here; the next run would revert others.
+
 ## Repository hygiene with prek
 
 Repos with the `prek` profile get `.github/workflows/prek.yml`, rendered from
 `roles/github_repo/templates/prek.yml.j2`. It runs
-[prek](https://prek.j178.dev) over the repo's own `.pre-commit-config.yaml`
+[prek](https://prek.j178.dev) over the [shared](#linter-configuration) `.pre-commit-config.yaml`
 on every pull request and every push to the default branch: whitespace and
 line endings, merge-conflict markers, private keys, executable bits, and file
 syntax. `no-commit-to-branch` is skipped there, because it guards local
 commits and would fail every push to `main`.
 
 Every repo's config also has two hooks for its workflows, pinned by commit
-(`rev: <sha>  # frozen: vX.Y.Z`, which Renovate's `pre-commit` manager keeps
-current once it is enabled in the repo):
+(`rev: <sha>  # frozen: vX.Y.Z`, which Renovate keeps current in the
+template):
 [actionlint](https://github.com/rhysd/actionlint) for syntax, expressions
 and the shell in `run:` blocks, and [zizmor](https://docs.zizmor.sh) for
 security: unpinned actions, template injection, credentials left in `.git`,
@@ -333,10 +373,9 @@ github_repos:
     profiles: [homepage, codeql, claude-review, prek]
 ```
 
-The workflow is the same in every repo; what each repo checks lives in its
-`.pre-commit-config.yaml`, which the playbook does not write. **Add that
-config before giving a repo the profile**, or its first run fails because
-prek has nothing to run. The file is written like the Claude review workflow:
+The profile also brings the config, with the repo's own excludes and hooks from
+`lint.pre_commit`. `prek: {skip: [<hook>, ...]}` leaves hooks out in CI that
+another workflow already runs. The workflow file is written like the Claude review workflow:
 a direct commit to an unprotected default branch, otherwise a pull request
 from `ansible-github/prek`.
 
@@ -478,8 +517,8 @@ GitHub Advanced Security, so they are left out there):
 ## Keeping the templates current
 
 Renovate updates the action pins and the prek and betterleaks versions in
-`roles/github_repo/templates/*.yml.j2`, like any workflow here
-(`renovate.json`). A version without an action pin carries a Jinja comment
+`roles/github_repo/templates/*.yml.j2`, like any workflow here, and the hook
+versions in `lint/pre-commit-config.yaml.j2` (`renovate.json`). A version without an action pin carries a Jinja comment
 on the line above, which does not reach the rendered file:
 
 ```yaml

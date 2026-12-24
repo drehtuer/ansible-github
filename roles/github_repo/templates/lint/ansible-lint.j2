@@ -1,0 +1,24 @@
+---
+# Managed by ansible-github (lint). Changes made here are overwritten by the
+# next playbook run; change the template in roles/github_repo/templates/lint/
+# or the settings of this repository in group_vars/all/ instead.
+profile: production
+{% if _s.lint.ansible_lint.offline %}
+# Use the installed collections instead of a second copy in .ansible/.
+offline: true
+{% endif %}
+
+exclude_paths:
+  - .venv/
+  - .ansible/
+  - .github/
+  - .pre-commit-config.yaml
+  - node_modules/
+  - build/
+  - openspec/
+{% for path in _s.lint.ansible_lint.exclude %}
+  - {{ path }}
+{% endfor %}
+
+warn_list:
+  - experimental

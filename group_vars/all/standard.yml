@@ -52,7 +52,7 @@ github_repo_standard:
 
   # Files every repository has, created when missing and never changed
   # afterwards (github_seed_files in roles/github_repo/defaults/main.yml):
-  # README.adoc and .editorconfig empty, SECURITY.md from a template. An
+  # README.adoc empty, SECURITY.md from a template. An
   # existing README.md is reported rather than getting an empty README.adoc
   # next to it. false = leave the files alone.
   seed_files: true
@@ -97,14 +97,44 @@ github_repo_standard:
 
   # Repository hygiene with prek (https://prek.j178.dev): the workflow
   # .github/workflows/prek.yml, which runs the repo's own
-  # .pre-commit-config.yaml on every pull request and push to main. The repo
-  # has to have that config; the playbook does not write it.
+  # .pre-commit-config.yaml on every pull request and push to main. That
+  # config is lint.pre_commit below; the prek profile turns on both.
   #   null  = not managed
-  #   {}    = keep the workflow
+  #   {}    = keep the workflow; options:
+  #           skip: hooks CI leaves out (another workflow runs them)
   #   false = make sure the workflow file is gone (for repos that run prek
   #           some other way, e.g. from `invoke lint`)
   # Opt in with the prek profile (repos.yml).
   prek: null
+
+  # Linter configuration, kept up to date from roles/github_repo/templates/lint/.
+  # All files of a repo share one pull request. Each is null (not managed) or
+  # a dict of options ({} = the shared rules as they are):
+  lint:
+    # .editorconfig. Options: extra (sections added at the end)
+    editorconfig: {}
+    # .pre-commit-config.yaml. Options:
+    #   exclude: regex of files no hook looks at
+    #   hook_excludes: {<hook>: <regex>}
+    #   check_only: true = report instead of fixing
+    #   workflows: false = no actionlint and zizmor (run some other way)
+    #   extra_repos: further `repos:` entries
+    pre_commit: null
+    # config/detekt/detekt.yml. Options: version (major, default 1)
+    detekt: null
+    # .yamllint. Options: line_length (80), ignore (paths)
+    yamllint: null
+    # .ansible-lint. Options: offline, exclude (paths)
+    ansible_lint: null
+    # ruff.toml, which wins over [tool.ruff] in pyproject.toml. Options:
+    #   hook: true = run ruff from .pre-commit-config.yaml
+    #   target_version (default: requires-python), src, exclude,
+    #   extend_select, ignore, per_file_ignores
+    ruff: null
+    # .markdownlint-cli2.jsonc. Options: disable (rules), ignore (globs)
+    markdownlint: null
+    # Files the ones above replace; removed in the same pull request.
+    obsolete: []
 
   # Secret scanning with Betterleaks (https://github.com/betterleaks/betterleaks):
   # the workflow .github/workflows/betterleaks.yml, which scans the commits of
