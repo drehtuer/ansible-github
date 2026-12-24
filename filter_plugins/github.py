@@ -168,6 +168,8 @@ def github_settings(repo, name, standard, profiles):
         raise AnsibleFilterError(name + ": docs_check must be null, false or a dict")
     if merged["openspec_skills"] not in (None, True, False):
         raise AnsibleFilterError(name + ": openspec_skills must be null, true or false")
+    if merged["lock_resource_skill"] not in (None, True, False):
+        raise AnsibleFilterError(name + ": lock_resource_skill must be null, true or false")
     if isinstance(merged["dependency_review"], dict):
         _check_keys(name + ".dependency_review", merged["dependency_review"], DEPENDENCY_REVIEW_DEFAULTS)
         merged["dependency_review"] = _merge(DEPENDENCY_REVIEW_DEFAULTS, merged["dependency_review"])
