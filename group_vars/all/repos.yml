@@ -146,13 +146,12 @@ github_repos:
     description: An alarm clock for Android that takes alarms from calendar entries
     topics: [ai-coding, alarm-clock, android, calendar]
 
-  podsiloApp:
+  NextPodApp:
     profiles: [homepage, codeql, claude-review, prek, android]
     lint:
       yamllint: {line_length: 120}
       obsolete: [.yamllint.yml]
     description: Podcast catcher app for Android that uses Nextcloud's gPodder backend.
-    homepage: https://drehtuer.github.io/podsilo/
     topics: [android, nextcloud, podcast, podcast-client, ai-coding]
 
   NextRssApp:
