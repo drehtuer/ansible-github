@@ -479,9 +479,9 @@ needs only Python on Linux.
 
 The resources are listed in
 `roles/github_repo/files/skills/lock-resource/resources.txt`, so far
-`android-pixel10a`. Add new ones there, not in the repos: the next run
-overwrites changes made there. All files come in one pull request, from
-`ansible-github/lock-resource-skill`. To roll them out on their own:
+`android-pixel10a` and `android-pixel5`. Add new ones there, not in the repos:
+the next run overwrites changes made there. All files come in one pull request,
+from `ansible-github/lock-resource-skill`. To roll them out on their own:
 
 ```sh
 ansible-playbook github.yml -e github_only_files=lock-resource-skill
