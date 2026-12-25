@@ -432,7 +432,7 @@ request and push to `main`:
 
 Antora pages are not rendered on their own, because they need the site's
 attributes and xrefs. A repo that builds a site keeps its own workflow for
-that (podsiloApp's `docs.yml`, hence the different file name here). To check
+that (NextPodApp's `docs.yml`, hence the different file name here). To check
 more files, list them:
 
 ```yaml
