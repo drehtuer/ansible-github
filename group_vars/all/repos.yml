@@ -93,6 +93,7 @@ github_repos:
                 files: ^(README\.md|\.github/scripts/check_repo_list\.py)$
                 pass_filenames: false
     description: Profile README
+    devcontainer: false  # nothing to build
     branch_protection: {enabled: false}
 
   ansible-github:
@@ -393,3 +394,4 @@ github_repos:
 
   GardenWateringSystem:
     profiles: [claude-review, prek, sonar]
+    devcontainer: false  # documentation only

@@ -303,6 +303,13 @@
         write_url: "{{ _url }}/actions/permissions/fork-pr-contributor-approval"
         write_body: {approval_policy: "{{ _s.fork_pr_approval }}"}
 
+# --- Devcontainer -----------------------------------------------------------
+- name: "{{ repo_name }} | Devcontainer"
+  ansible.builtin.include_tasks: devcontainer.yml
+  when:
+    - _s.devcontainer
+    - github_only_files == '' or 'devcontainer' in github_only_files.split(',')
+
 # --- Claude review ----------------------------------------------------------
 - name: "{{ repo_name }} | Claude review"
   when: _s.claude_review is not none

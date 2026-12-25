@@ -193,6 +193,12 @@ github_repo_standard:
   #   false = make sure it is gone
   lock_resource_skill: true
 
+  # Every repository has a devcontainer, so it says itself what is needed to
+  # build it. The run reports a missing one; it is written by hand.
+  #   true  = report a missing devcontainer
+  #   false = none needed (nothing to build, e.g. only documentation)
+  devcontainer: true
+
   # .github/workflows/dependency-review.yml: a pull request that adds a
   # dependency with a known vulnerability fails. Public repos only (private
   # ones need GitHub Advanced Security); ignored for private ones.
