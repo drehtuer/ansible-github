@@ -41,6 +41,11 @@ github_profiles:
     lint:
       pre_commit: {}
 
+  # SonarQube Cloud analysis in a workflow of its own. Not for repos whose
+  # build measures coverage: their own CI runs the scan.
+  sonar:
+    sonar: {}
+
   # Kotlin apps. The build has to run ktlint and detekt itself, without
   # detekt-formatting (see the README).
   android:
@@ -72,7 +77,7 @@ github_repos:
   # Profile README shown on https://github.com/drehtuer. Its badge table is
   # written by automation, so commits go straight to main without a PR.
   drehtuer:
-    profiles: [claude-review, prek]
+    profiles: [claude-review, prek, sonar]
     lint:
       pre_commit:
         extra_repos:
@@ -90,7 +95,7 @@ github_repos:
     branch_protection: {enabled: false}
 
   ansible-github:
-    profiles: [claude-review, prek]
+    profiles: [claude-review, prek, sonar]
     lint:
       ruff:
         hook: true
@@ -175,7 +180,8 @@ github_repos:
 
   # The site (documentation + letter editor) is deployed for release tags.
   NextLetter:
-    profiles: [homepage, claude-review, prek]
+    profiles: [homepage, claude-review, prek, sonar]
+    sonar: {exclusions: [vendor/**]}
     lint:
       pre_commit: {exclude: ^vendor/}
     description: Write DIN 5008 letters in AsciiDoc and print them as PDF, right in the browser
@@ -187,7 +193,7 @@ github_repos:
   # Build containers shared by the devcontainers and the CI of the other
   # repositories, published to ghcr.io.
   BuildContainers:
-    profiles: [claude-review, prek]
+    profiles: [claude-review, prek, sonar]
     description: Shared build containers for devcontainers and CI, published to ghcr.io
     topics: [devcontainer, docker, android, ci, ai-coding]
     pages: false
@@ -243,7 +249,7 @@ github_repos:
     topics: [ansible, server, setup, ai-coding]
 
   ansible-workstation:
-    profiles: [homepage, claude-review, ansible]
+    profiles: [homepage, claude-review, ansible, sonar]
     lint:
       editorconfig:
         # `invoke lint` holds every file to a line cap (editorconfig-checker).
@@ -308,7 +314,8 @@ github_repos:
     topics: [ansible, dotfiles, setup, ai-coding]
 
   ansible-homeassistant:
-    profiles: [claude-review, prek, ansible]
+    profiles: [claude-review, prek, ansible, sonar]
+    sonar: {tests: [tests/**]}
     # lint.yml runs these two through `invoke lint`.
     prek: {skip: [yamllint, ansible-lint]}
     lint:
@@ -347,7 +354,7 @@ github_repos:
     topics: [ansible, home-assistant, raspberry-pi, hifiberry, setup]
 
   ansible-pihole:
-    profiles: [claude-review, ansible]
+    profiles: [claude-review, ansible, sonar]
     lint:
       pre_commit:
         check_only: true
@@ -381,4 +388,4 @@ github_repos:
       require_extra_approval_for_unattributed_changes: false
 
   GardenWateringSystem:
-    profiles: [claude-review, prek]
+    profiles: [claude-review, prek, sonar]

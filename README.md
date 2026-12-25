@@ -13,8 +13,8 @@ differences.
 | `group_vars/all/repos.yml` | **The list of public repositories** and the **profiles**. One entry per repo, with only the settings that differ from the standard. |
 | `group_vars/all/vault.yml` | The private repositories. **Encrypted** with `ansible-vault`, so their names stay private. |
 | `group_vars/all/vault_claude.yml` | The Claude Code OAuth token for the Claude review. **Encrypted.** |
-| `roles/github_repo/tasks/` | What a "standard repo" is made of: settings, topics, Dependabot, immutable releases, Pages, rulesets, Claude review, prek, betterleaks. |
-| `roles/github_repo/templates/` | Files the playbook keeps in repos (the Claude review, prek, betterleaks, docs-check and dependency-review workflows) and, in `lint/`, the [linter configuration](#linter-configuration). |
+| `roles/github_repo/tasks/` | What a "standard repo" is made of: settings, topics, Dependabot, immutable releases, Pages, rulesets, Claude review, prek, betterleaks, SonarQube Cloud. |
+| `roles/github_repo/templates/` | Files the playbook keeps in repos (the Claude review, prek, betterleaks, docs-check, sonar and dependency-review workflows) and, in `lint/`, the [linter configuration](#linter-configuration). |
 | `roles/github_repo/files/skills/` | The [OpenSpec skills](#openspec-skills) and the [lock-resource skill](#lock-resource-skill) the playbook keeps in repos. |
 | `roles/github_profile_readme/` | Writes the repository table (badges for latest release, open issues, PRs, build status) into the profile README (`<owner>/<owner>`). |
 | `filter_plugins/github.py` | Merging and validating settings, comparing them with GitHub. |
@@ -513,6 +513,36 @@ GitHub Advanced Security, so they are left out there):
   (`gradle/actions/dependency-submission`, as NextGalleryApp and NextAlarmApp
   do). `null` leaves a repo with its own dependency review alone
   (NextGalleryApp); `false` removes the workflow.
+
+## SonarQube Cloud
+
+Every public repo is analysed on [SonarQube Cloud](https://sonarcloud.io)
+from its CI, as the project `<owner>_<repo>`. Automatic analysis is off there,
+because SonarQube Cloud rejects scans from CI while it is on, and it can't
+read coverage. There are two ways to run the scan:
+
+- **The `sonar` profile** (`sonar: {}`), for repos that measure no coverage:
+  the playbook keeps `.github/workflows/sonar.yml`, rendered from
+  `roles/github_repo/templates/sonar.yml.j2`, which scans pull requests and
+  pushes to the default branch. Coverage is excluded, since all new code would
+  count as uncovered.
+- **The repo's own CI**, for repos whose build measures coverage (the Android
+  apps) or that need more settings (AutomaticRecordDigitalizer,
+  ansible-drehtuer). Their `sonar` stays `null`.
+
+```yaml
+github_repos:
+  ansible-homeassistant:
+    profiles: [claude-review, prek, ansible, sonar]
+    sonar:
+      exclusions: [vendor/**]   # left out of the analysis
+      tests: [tests/**]         # analysed as test code
+```
+
+By hand, for a new repo: create the project, switch off its automatic
+analysis and add the Actions secret `SONAR_TOKEN`. The playbook doesn't
+manage the secret. The check is not required for a merge, so an outage of
+SonarQube Cloud blocks nothing. `sonar: false` removes the workflow.
 
 ## Keeping the templates current
 

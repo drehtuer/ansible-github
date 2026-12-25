@@ -439,6 +439,19 @@
     file_content: "{{ lookup('ansible.builtin.template', 'docs-check.yml.j2') if _s.docs_check is mapping else '' }}"
     file_message: "{{ (_s.docs_check is mapping) | ternary('Add', 'Remove') }} the docs check"
 
+# --- SonarQube Cloud --------------------------------------------------------
+- name: "{{ repo_name }} | sonar workflow"
+  ansible.builtin.include_tasks: file.yml
+  when:
+    - _s.sonar is not none
+    - github_only_files == '' or file_what in github_only_files.split(',')
+  vars:
+    file_what: sonar
+    file_path: .github/workflows/sonar.yml
+    file_present: "{{ _s.sonar is mapping }}"
+    file_content: "{{ lookup('ansible.builtin.template', 'sonar.yml.j2') if _s.sonar is mapping else '' }}"
+    file_message: "{{ (_s.sonar is mapping) | ternary('Add', 'Remove') }} the SonarQube Cloud analysis"
+
 # --- OpenSpec skills --------------------------------------------------------
 # The skills share one name, so they share a pull request: file.yml adds each
 # further file to the open one.
