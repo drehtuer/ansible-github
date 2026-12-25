@@ -48,6 +48,21 @@ can be rolled out on its own.
 The vault password is read from `vault/secret` (gitignored; keep a copy in
 your password manager — without it, `vault.yml` can't be decrypted).
 
+### Devcontainer
+
+`.devcontainer/devcontainer.json` has everything the playbook needs, in the
+shared `ansible` image from
+[BuildContainers](https://github.com/drehtuer/BuildContainers). Open the folder
+in it with VS Code (*Reopen in Container*) or with the
+[devcontainer CLI](https://github.com/devcontainers/cli); `uv sync` has already
+run then, and `ansible-playbook` is on the `PATH`.
+
+From the host it uses `~/.gitconfig`, `~/.ssh` and the `gh` login in
+`~/.config/gh` (all read-only; all three must exist), and `GITHUB_TOKEN` if it
+is set. The vault password is `vault/secret` in the repo folder, as on the
+host. The container has its own virtual environment, so the host's `.venv` is
+left alone.
+
 ## Creating a new repository
 
 Add an entry to `github_repos` in `group_vars/all/repos.yml` (or, for a private
@@ -100,6 +115,7 @@ changed afterwards: the repository owns its content.
 | Commit messages | PR title + PR body |
 | Security | Dependabot alerts + security updates; secret scanning + push protection, private vulnerability reporting, CodeQL default setup, dependency review (public) |
 | Files | `README.adoc`, `SECURITY.md` created when missing ([seed files](#seed-files)); the [linter configuration](#linter-configuration), the [OpenSpec skills](#openspec-skills) and the [lock-resource skill](#lock-resource-skill) kept up to date |
+| Devcontainer | required; a missing one is [reported](#devcontainers) |
 | Releases | immutable releases on |
 | GitHub Pages | built by GitHub Actions (public repos only) |
 | Default branch ruleset `main` | PR required (0 approvals, stale approvals dismissed on new commits, conversations must be resolved, extra approval for unattributed changes); the checks of the managed workflows (`prek`, `betterleaks`, `docs-check`, `dependency-review`) must pass; force pushes blocked; deletion blocked; merge methods follow the repo's merge settings |
@@ -306,6 +322,26 @@ in three places:
 Write access is still the boundary: a collaborator who can push a branch can
 change a workflow and read a secret. Invite only people you would give the
 token to.
+
+## Devcontainers
+
+Every repository has a devcontainer, so it says itself what is needed to build
+it. The run lists each repo without one:
+
+```text
+devcontainer: .devcontainer/devcontainer.json missing; add it by hand
+```
+
+The playbook doesn't create the file, because its content depends on what the
+repo builds; the images of
+[BuildContainers](https://github.com/drehtuer/BuildContainers) are the base.
+`.devcontainer.json` and `.devcontainer/<name>/devcontainer.json` count too.
+Repos that build nothing, such as the profile README, set
+`devcontainer: false`. To see only this check:
+
+```sh
+ansible-playbook github.yml --check --tags repos -e github_only_files=devcontainer
+```
 
 ## Linter configuration
 

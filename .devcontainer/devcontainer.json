@@ -1,0 +1,49 @@
+// https://containers.dev/ -- see README.md, "Devcontainer".
+//
+// The shared `ansible` build container
+// (https://github.com/drehtuer/BuildContainers). It brings uv, gh, git and
+// prek; ansible-core and its Python come from uv.lock and .python-version.
+// Renovate updates the digest.
+{
+  "name": "ansible-github",
+  "image": "ghcr.io/drehtuer/ansible:latest@sha256:89c68c5e941320a5082c12b1ad88dfe2f7877aca1e4102bc87b8737f39865e3c",
+  "remoteUser": "builder",
+  "workspaceMount": "source=${localWorkspaceFolder},target=${localWorkspaceFolder},type=bind",
+  "workspaceFolder": "${localWorkspaceFolder}",
+  "mounts": [
+    // Who commits, and the SSH keys to push with.
+    "source=${localEnv:HOME}/.gitconfig,target=/home/builder/.gitconfig,type=bind,readonly",
+    "source=${localEnv:HOME}/.ssh,target=/home/builder/.ssh,type=bind,readonly",
+    // The GitHub login (`gh auth login` on the host). The playbook takes its
+    // token from here unless GITHUB_TOKEN is set.
+    "source=${localEnv:HOME}/.config/gh,target=/home/builder/.config/gh,type=bind,readonly",
+    // uv's package cache, shared by every repository on the build
+    // containers.
+    "source=uv-cache,target=/home/builder/.cache/uv,type=volume"
+  ],
+  "remoteEnv": {
+    "GITHUB_TOKEN": "${localEnv:GITHUB_TOKEN}",
+    // Not .venv in the workspace: the host's points to a Python that uv
+    // installed there, which the container doesn't have.
+    "UV_PROJECT_ENVIRONMENT": "/home/builder/.venv",
+    // The locked tools first, so `ansible-playbook` works without `uv run`.
+    "PATH": "/home/builder/.venv/bin:${containerEnv:PATH}"
+  },
+  // Rerun after a change to uv.lock.
+  "postCreateCommand": "uv sync --frozen",
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        "EditorConfig.EditorConfig",
+        "redhat.ansible",
+        "charliermarsh.ruff",
+        "ms-python.python",
+        "tamasfe.even-better-toml",
+        "github.vscode-github-actions"
+      ],
+      "settings": {
+        "python.defaultInterpreterPath": "/home/builder/.venv/bin/python"
+      }
+    }
+  }
+}

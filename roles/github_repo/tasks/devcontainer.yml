@@ -1,0 +1,19 @@
+# Reports a repository without a devcontainer. It is not created: what goes
+# into it depends on what the repository builds.
+- name: "{{ repo_name }} | List files"
+  ansible.builtin.uri:
+    url: "{{ _url }}/git/trees/{{ _s.default_branch | urlencode }}?recursive=1"
+    headers: "{{ github_headers }}"
+    # An empty repository answers 404 or 409.
+    status_code: [200, 404, 409]
+  register: _tree
+  check_mode: false
+
+# The three places the devcontainer specification looks in.
+- name: "{{ repo_name }} | Report a missing devcontainer"
+  ansible.builtin.set_fact:
+    _changes: "{{ _changes + ['devcontainer: .devcontainer/devcontainer.json missing; add it by hand'] }}"
+  when: >-
+    _tree.json.tree | default([]) | map(attribute='path')
+    | select('match', '^\.devcontainer(\.json|/([^/]+/)?devcontainer\.json)$')
+    | list | length == 0
