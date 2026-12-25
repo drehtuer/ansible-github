@@ -180,7 +180,7 @@ github_repo_standard:
 
   # The skill /lock-resource for Claude Code, kept in
   # .claude/skills/lock-resource/: agents that run in parallel take turns with
-  # a shared test resource, such as the Pixel 10a phone.
+  # a shared test resource, such as one of the Android phones.
   #   true  = keep the skill
   #   null  = not managed
   #   false = make sure it is gone
