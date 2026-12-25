@@ -1,0 +1,59 @@
+# Stores the common Android signing keys (github_android_signing, from
+# group_vars/all/vault_android.yml) as Actions secrets in the repository.
+- name: "{{ repo_name }} | Read secret names"
+  ansible.builtin.uri:
+    url: "{{ _url }}/actions/secrets?per_page=100"
+    headers: "{{ github_headers }}"
+  register: _android_have
+  check_mode: false
+
+# GitHub never returns a secret's value, so an existing one can't be
+# compared: it is set when missing, or everywhere with
+# -e github_rotate_secrets=true.
+- name: "{{ repo_name }} | Compare Android signing secrets"
+  ansible.builtin.set_fact:
+    _android_missing: "{{ github_android_secrets | map(attribute='name') | difference(_android_names) }}"
+    _android_write: >-
+      {{ github_android_secrets
+         if github_rotate_secrets | bool
+         else github_android_secrets | rejectattr('name', 'in', _android_names) | list }}
+  vars:
+    _android_names: "{{ _android_have.json.secrets | map(attribute='name') | list }}"
+
+- name: "{{ repo_name }} | Set Android signing secrets"
+  when: _android_write | length > 0
+  block:
+    - name: "{{ repo_name }} | Record Android signing secrets"
+      ansible.builtin.set_fact:
+        _changes: "{{ _changes + ['android-signing: secret %s: %s' | format(item.name, 'missing -> set' if item.name in _android_missing else 'rotate')] }}"
+      loop: "{{ _android_write }}"
+      loop_control:
+        label: "{{ item.name }}"
+
+    # Also in check mode, so a missing key shows up before anything is applied.
+    - name: "{{ repo_name }} | Check the Android signing keys"
+      ansible.builtin.assert:
+        that: github_android_signing[item.key][item.field] | default('') | length > 0
+        fail_msg: >-
+          {{ repo_name }} uses android_signing, but
+          github_android_signing.{{ item.key }}.{{ item.field }} is empty.
+          Put it in group_vars/all/vault_android.yml.
+        quiet: true
+      loop: "{{ _android_write }}"
+      loop_control:
+        label: "{{ item.name }}"
+
+    # gh seals the value with the repo's public key (libsodium).
+    - name: "{{ repo_name }} | Write Android signing secrets"
+      ansible.builtin.command:
+        argv: [gh, secret, set, "{{ item.name }}", --repo, "{{ github_owner }}/{{ repo_name }}"]
+        stdin: "{{ github_android_signing[item.key][item.field] | trim }}"
+        stdin_add_newline: false
+      environment:
+        GH_TOKEN: "{{ github_token }}"
+      loop: "{{ _android_write }}"
+      loop_control:
+        label: "{{ item.name }}"
+      no_log: true
+      changed_when: true
+      when: not ansible_check_mode

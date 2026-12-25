@@ -380,6 +380,13 @@
         file_content: "{{ lookup('ansible.builtin.template', 'claude-review.yml.j2') if _s.claude_review is mapping else '' }}"
         file_message: "{{ (_s.claude_review is mapping) | ternary('Add', 'Remove') }} automated Claude review"
 
+# --- Android signing keys ----------------------------------------------------
+- name: "{{ repo_name }} | Android signing keys"
+  ansible.builtin.include_tasks: android_signing.yml
+  when:
+    - _s.android_signing
+    - github_only_files == '' or 'android-signing' in github_only_files.split(',')
+
 # --- Linter configuration ---------------------------------------------------
 # One pull request for all files, like the skills. Before the prek workflow,
 # which needs .pre-commit-config.yaml.
