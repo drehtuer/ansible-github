@@ -199,6 +199,10 @@ github_repos:
 
   ansible-drehtuer:
     profiles: [homepage, claude-review, ansible]
+    branch_protection:
+      # Jobs of its lint.yml: opengrep over the whole repository, and the
+      # findings and vulnerable dependencies a pull request adds.
+      required_status_checks: [Security, Security review]
     lint:
       editorconfig:
         extra: |
@@ -235,7 +239,7 @@ github_repos:
         exclude: [.devcontainer/devcontainer.json, log/, antora-playbook.yml, public/, vault/]
       ruff:
         target_version: py312   # modules run on the servers' Python
-        extend_select: [N, D]
+        extend_select: [N, D, S, C90]
         ignore: [D200, D203, D205, D212]
         exclude: [.adoc, .devcontainer, .vscode, doc]
     # prek, the secret scan and the docs checks run from `invoke lint` (its
