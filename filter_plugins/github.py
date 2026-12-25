@@ -51,6 +51,13 @@ DOCS_CHECK_DEFAULTS = {
     # pages: they need the site's attributes and xrefs.
     "asciidoc": [":(glob)*.adoc"],
 }
+SONAR_DEFAULTS = {
+    # Path patterns left out of the analysis, e.g. vendored code.
+    "exclusions": [],
+    # Path patterns of the tests, which SonarQube Cloud holds to other rules
+    # than the code itself.
+    "tests": [],
+}
 
 # Options of each file in the `lint` setting; null leaves the file alone.
 LINT_DEFAULTS = {
@@ -261,6 +268,21 @@ def github_settings(repo, name, standard, profiles):
             )
     elif merged["docs_check"] not in (None, False):
         raise AnsibleFilterError(name + ": docs_check must be null, false or a dict")
+    if isinstance(merged["sonar"], dict):
+        _check_keys(name + ".sonar", merged["sonar"], SONAR_DEFAULTS)
+        merged["sonar"] = _merge(SONAR_DEFAULTS, merged["sonar"])
+        for key, paths in merged["sonar"].items():
+            # They end up in one scanner argument, separated by commas.
+            if not (
+                isinstance(paths, list)
+                and all(isinstance(p, str) and p and not set(p) & set(" ,") for p in paths)
+            ):
+                raise AnsibleFilterError(
+                    "%s: sonar.%s must be a list of path patterns without spaces or commas"
+                    % (name, key)
+                )
+    elif merged["sonar"] not in (None, False):
+        raise AnsibleFilterError(name + ": sonar must be null, false or a dict")
     if merged["openspec_skills"] not in (None, True, False):
         raise AnsibleFilterError(name + ": openspec_skills must be null, true or false")
     if merged["lock_resource_skill"] not in (None, True, False):
