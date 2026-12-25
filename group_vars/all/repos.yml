@@ -47,8 +47,9 @@ github_profiles:
     sonar: {}
 
   # Kotlin apps. The build has to run ktlint and detekt itself, without
-  # detekt-formatting (see the README).
+  # detekt-formatting (see the README). They get the common signing keys.
   android:
+    android_signing: true
     lint:
       detekt: {}
       pre_commit:

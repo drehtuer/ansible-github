@@ -169,6 +169,13 @@ github_repo_standard:
   # Opt in with the sonar profile (repos.yml).
   sonar: null
 
+  # The common Android signing keys (vault_android.yml) as the Actions secrets
+  # ANDROID_RELEASE_* and ANDROID_DEBUG_*, set only if missing.
+  #   true  = keep the secrets
+  #   false = not managed (existing secrets are kept)
+  # On with the android profile (repos.yml).
+  android_signing: false
+
   # Skills for Claude Code that add an architecture step to the OpenSpec
   # workflow, kept in .claude/skills/ (github_openspec_skills in
   # roles/github_repo/defaults/main.yml). The repo's other skills are left

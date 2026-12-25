@@ -13,7 +13,8 @@ differences.
 | `group_vars/all/repos.yml` | **The list of public repositories** and the **profiles**. One entry per repo, with only the settings that differ from the standard. |
 | `group_vars/all/vault.yml` | The private repositories. **Encrypted** with `ansible-vault`, so their names stay private. |
 | `group_vars/all/vault_claude.yml` | The Claude Code OAuth token for the Claude review. **Encrypted.** |
-| `roles/github_repo/tasks/` | What a "standard repo" is made of: settings, topics, Dependabot, immutable releases, Pages, rulesets, Claude review, prek, betterleaks, SonarQube Cloud. |
+| `group_vars/all/vault_android.yml` | The common [Android signing keys](#android-signing-keys). **Encrypted.** |
+| `roles/github_repo/tasks/` | What a "standard repo" is made of: settings, topics, Dependabot, immutable releases, Pages, rulesets, Claude review, prek, betterleaks, SonarQube Cloud, Android signing keys. |
 | `roles/github_repo/templates/` | Files the playbook keeps in repos (the Claude review, prek, betterleaks, docs-check, sonar and dependency-review workflows) and, in `lint/`, the [linter configuration](#linter-configuration). |
 | `roles/github_repo/files/skills/` | The [OpenSpec skills](#openspec-skills) and the [lock-resource skill](#lock-resource-skill) the playbook keeps in repos. |
 | `roles/github_profile_readme/` | Writes the repository table (badges for latest release, open issues, PRs, build status) into the profile README (`<owner>/<owner>`). |
@@ -283,11 +284,84 @@ one. Don't let Renovate update the
 action versions in the generated file, because the next run reverts them.
 Update them in the template instead.
 
+## Android signing keys
+
+All Android apps are signed with the same two keys, one for releases and one
+for debug builds. They are kept in `group_vars/all/vault_android.yml`, and
+repos with `android_signing: true` (part of the `android` profile) get them as
+Actions secrets:
+
+| Secret | Content |
+| --- | --- |
+| `ANDROID_RELEASE_KEYSTORE_BASE64`, `ANDROID_DEBUG_KEYSTORE_BASE64` | the PKCS12 keystore |
+| `ANDROID_RELEASE_KEYSTORE_PASSWORD`, `ANDROID_DEBUG_KEYSTORE_PASSWORD` | its password, which is the key's password too |
+| `ANDROID_RELEASE_KEY_ALIAS`, `ANDROID_DEBUG_KEY_ALIAS` | the key's alias |
+
+SHA-256 of the certificates, as `apksigner verify --print-certs` prints them:
+
+- release: `40b98c02f1422ae9dacdb673c16933b4c4e38e342f673867cc3a6ea21f967fa5`
+- debug: `a702fff1c8c92185be6f5f69ea0429d13d434be9f1fd6ac22d06691821feefea`
+
+A secret is set when it is missing. GitHub never returns its value, so after
+changing the vault file write them again:
+
+```sh
+ansible-playbook github.yml --tags repos -e github_only_files=android-signing -e github_rotate_secrets=true
+```
+
+The playbook only sets the secrets. Using them is up to each app's build.
+
+**Don't lose or replace the release key.** Android only installs an update
+signed with the key of the installed version. The vault file and the vault
+password are its only copies. The encrypted file is public, so the password
+has to stay long and random; should it leak, a new password doesn't help,
+because the old file stays in the git history. Everyone who can push to one
+of the apps can read the key that signs all of them.
+
+### Moving a released app to the common key
+
+ShotgunApp, dInfinityApp, NextGalleryApp, NextAlarmApp and NextPodApp have
+releases signed with a key of their own. For installed copies to accept the
+common key, the APK has to carry a *lineage*, in which the old key vouches for
+the new one. The lineage is not secret (it is part of every APK) and belongs
+in the app's repo. It is made once, with the app's old keystore:
+
+```sh
+apksigner rotate --out signing.lineage \
+  --old-signer --ks old.keystore \
+  --new-signer --ks release.p12
+```
+
+The Android Gradle plugin can't use a lineage, so the release workflow signs
+the APK with `apksigner` after the build. An app with minSdk 33 or later needs
+only the common key:
+
+```sh
+apksigner sign --ks release.p12 --lineage signing.lineage \
+  --v1-signing-enabled false --v2-signing-enabled false app.apk
+```
+
+An app with a lower minSdk (ShotgunApp) needs its old key as well, for good:
+Android 12L and older get the APK with the old signature, Android 13 and later
+with the common one.
+
+```sh
+apksigner sign --ks old.keystore --next-signer --ks release.p12 \
+  --lineage signing.lineage app.apk
+```
+
+Keep the lineage in every later release, or copies that skipped the first one
+can't update. The app's old secrets (`RELEASE_*`, `SIGNING_*`, `NEXTPOD_*`)
+are not touched by the playbook; delete them once the app no longer uses them,
+but keep the old keystore. Before the first release, install the new APK over
+the last published one on a device. Debug builds have no lineage: uninstall
+the old one once.
+
 ## Who may open pull requests
 
 A workflow in a pull request runs the pull request's version of the
 workflow. Whoever can open one can change what CI runs, and with secrets in
-reach (the Claude token) that is what has to be limited. The standard does it
+reach (the Claude token, the Android signing keys) that is what has to be limited. The standard does it
 in three places:
 
 - `pull_request_creation_policy: collaborators_only` (GitHub's "Pull requests:

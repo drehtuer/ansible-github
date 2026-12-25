@@ -283,6 +283,8 @@ def github_settings(repo, name, standard, profiles):
                 )
     elif merged["sonar"] not in (None, False):
         raise AnsibleFilterError(name + ": sonar must be null, false or a dict")
+    if merged["android_signing"] not in (True, False):
+        raise AnsibleFilterError(name + ": android_signing must be true or false")
     if merged["openspec_skills"] not in (None, True, False):
         raise AnsibleFilterError(name + ": openspec_skills must be null, true or false")
     if merged["lock_resource_skill"] not in (None, True, False):

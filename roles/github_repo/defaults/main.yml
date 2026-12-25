@@ -39,6 +39,22 @@ github_rotate_secrets: false
 # Report a token secret this old (setup tokens are valid for 365 days).
 github_claude_token_warn_days: 330
 
+# The common signing keys of the Android apps, for repos with android_signing.
+# Set in group_vars/all/vault_android.yml:
+#   release: {keystore_base64: ..., keystore_password: ..., key_alias: ...}
+#   debug: (the same)
+# The keystores are PKCS12: the key has the password of the keystore.
+github_android_signing: {}
+# The Actions secrets they are stored in. The names differ from those the apps
+# used for their own keys, which a key rotation still needs (see the README).
+github_android_secrets:
+  - {name: ANDROID_RELEASE_KEYSTORE_BASE64, key: release, field: keystore_base64}
+  - {name: ANDROID_RELEASE_KEYSTORE_PASSWORD, key: release, field: keystore_password}
+  - {name: ANDROID_RELEASE_KEY_ALIAS, key: release, field: key_alias}
+  - {name: ANDROID_DEBUG_KEYSTORE_BASE64, key: debug, field: keystore_base64}
+  - {name: ANDROID_DEBUG_KEYSTORE_PASSWORD, key: debug, field: keystore_password}
+  - {name: ANDROID_DEBUG_KEY_ALIAS, key: debug, field: key_alias}
+
 # Pull requests opened for managed files (e.g. the Claude review workflow)
 # come from branches named <prefix><file>.
 github_file_branch_prefix: ansible-github/
