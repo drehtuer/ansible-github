@@ -23,17 +23,11 @@ FORK_PR_APPROVAL = (
 )
 CLAUDE_REVIEW_DEFAULTS = {
     "branches": None,  # PR target branches; None = the default branch
-    # Model for the review itself. None = the action's default (Opus 5.5).
-    "model": "opus",
-    # Model forced on every subagent the review plugin starts. None = the
-    # plugin's own choices (it asks for haiku, sonnet and opus ones), which
-    # also gives the review a view from other models than the one that
-    # wrote the code.
-    "subagent_model": None,
-    # Effort for the review and its subagents. None = the model's default
-    # (medium for Opus 5.5).
-    "effort": "high",
 }
+# Passed to the shared workflow only when set; its inputs have the defaults
+# (.github/workflows/shared-claude-review.yml). None is passed as "": the
+# default of the action, the plugin or the model.
+CLAUDE_REVIEW_OPTIONS = ("model", "subagent_model", "effort")
 CLAUDE_EFFORTS = ("low", "medium", "high", "xhigh", "max")
 PREK_DEFAULTS = {
     # Hooks CI leaves out, e.g. because another workflow already runs them.
@@ -230,13 +224,17 @@ def github_settings(repo, name, standard, profiles):
     elif merged["pages"] not in (None, False):
         raise AnsibleFilterError(name + ": pages must be null, false or a dict")
     if isinstance(merged["claude_review"], dict):
-        _check_keys(name + ".claude_review", merged["claude_review"], CLAUDE_REVIEW_DEFAULTS)
+        _check_keys(
+            name + ".claude_review",
+            merged["claude_review"],
+            (*CLAUDE_REVIEW_DEFAULTS, *CLAUDE_REVIEW_OPTIONS),
+        )
         merged["claude_review"] = _merge(CLAUDE_REVIEW_DEFAULTS, merged["claude_review"])
         if merged["claude_review"]["branches"] is None:
             merged["claude_review"]["branches"] = [merged["default_branch"]]
         if not merged["claude_review"]["branches"]:
             raise AnsibleFilterError(name + ": claude_review.branches must not be empty")
-        if merged["claude_review"]["effort"] not in (None,) + CLAUDE_EFFORTS:
+        if merged["claude_review"].get("effort") not in (None,) + CLAUDE_EFFORTS:
             raise AnsibleFilterError(
                 "%s: claude_review.effort must be null or one of %s"
                 % (name, ", ".join(CLAUDE_EFFORTS))
