@@ -78,13 +78,16 @@ github_repo_standard:
   pages: {}
 
   # Automated pull request review by Claude (anthropics/claude-code-action):
-  # the workflow .github/workflows/claude-review.yml plus the Actions secret
+  # the workflow .github/workflows/claude-review.yml, which calls
+  # shared-claude-review.yml in this repository, plus the Actions secret
   # CLAUDE_CODE_OAUTH_TOKEN (from github_claude_code_oauth_token in
   # vault_claude.yml, set only if missing).
   #   null  = not managed
   #   {}    = review PRs into the default branch
   #   {branches: [main, "release/**"], model: sonnet, subagent_model: haiku,
   #    effort: xhigh}
+  #     An option left out gets the default of shared-claude-review.yml, given
+  #     here in brackets; change it there.
   #     model (default opus) runs the review; null = the action's default
   #     (Opus 5.5)
   #     subagent_model (default null = the plugin's own Haiku, Sonnet and

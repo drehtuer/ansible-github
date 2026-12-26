@@ -15,6 +15,7 @@ differences.
 | `group_vars/all/vault_claude.yml` | The Claude Code OAuth token for the Claude review. **Encrypted.** |
 | `group_vars/all/vault_android.yml` | The common [Android signing keys](#android-signing-keys). **Encrypted.** |
 | `roles/github_repo/tasks/` | What a "standard repo" is made of: settings, topics, Dependabot, immutable releases, Pages, rulesets, Claude review, prek, betterleaks, SonarQube Cloud, Android signing keys. |
+| `.github/workflows/shared-*.yml` | Workflows the other repositories call at `@main`, so far the [Claude review](#automated-claude-review). |
 | `roles/github_repo/templates/` | Files the playbook keeps in repos (the Claude review, prek, betterleaks, docs-check, sonar and dependency-review workflows) and, in `lint/`, the [linter configuration](#linter-configuration). |
 | `roles/github_repo/files/skills/` | The [OpenSpec skills](#openspec-skills) and the [lock-resource skill](#lock-resource-skill) the playbook keeps in repos. |
 | `roles/github_profile_readme/` | Writes the repository table (badges for latest release, open issues, PRs, build status) into the profile README (`<owner>/<owner>`). |
@@ -204,7 +205,8 @@ github_repos:
 The playbook keeps two things in each such repo:
 
 - **`.github/workflows/claude-review.yml`**, rendered from
-  `roles/github_repo/templates/claude-review.yml.j2`. Where the default branch
+  `roles/github_repo/templates/claude-review.yml.j2`. It only calls the
+  [shared workflow](#the-shared-workflow). Where the default branch
   ruleset requires pull requests, the playbook can't push to it, so it commits
   to the branch `ansible-github/claude-review` and opens a pull request. Merge it
   to finish. Until then, every run lists it as a difference. Unprotected default
@@ -224,7 +226,34 @@ ansible-vault edit group_vars/all/vault_claude.yml  # replace the token
 ansible-playbook github.yml --tags repos -e github_rotate_secrets=true
 ```
 
-Options: `claude_review: {branches: [main, "release/**"], model: ...,
+### The shared workflow
+
+The review itself is `.github/workflows/shared-claude-review.yml` in this
+repository. The other repositories call it at `@main`, so a change merged here
+applies to their next review, without a playbook run or a pull request there. A
+revert works the same way. The playbook only has to run when the caller changes:
+its triggers, permissions, secret or options.
+
+This repository calls it by path instead, so a pull request that changes the
+review is reviewed with the changed version.
+
+- **Keep the file where it is, and this repository public.** Every review
+  depends on both.
+- **Renovate must leave the reference alone.** With
+  `helpers:pinGitHubActionDigests` it would replace `@main` by a commit, which
+  the next run would revert. Such a repository needs this rule in its Renovate
+  configuration, which the playbook doesn't manage:
+
+  ```json
+  {"matchPackageNames": ["drehtuer/ansible-github"], "enabled": false}
+  ```
+
+- zizmor wants every action pinned by commit. The caller has an exception on
+  that one line.
+
+### Options
+
+`claude_review: {branches: [main, "release/**"], model: ...,
 subagent_model: ..., effort: ...}`. `branches` are the pull request *target*
 branches (default: the default branch). `model` (default `opus`, Opus 5.5)
 runs the review. `subagent_model` (default `null`) is forced, through
@@ -233,8 +262,12 @@ starts; left `null`, the plugin picks Haiku, Sonnet and Opus itself, which
 is cheaper and gives a view from other models than the one that wrote the
 code. `effort` (default `high`; `low`, `medium`, `high`, `xhigh` or `max`) is
 set with `CLAUDE_CODE_EFFORT_LEVEL`, which applies to the subagents too.
+The defaults of the last three are the inputs of the shared workflow; change
+them there. The caller names only the options a repository sets itself.
 `null` for `model` or `effort` falls back to the action's default model
 (Opus 5.5) or the model's default effort (`medium`).
+
+### What a review does
 
 **Token usage.** After the review, a step reads the result message of the
 run log (`execution_file`) and writes the tokens per model, subagents
@@ -296,9 +329,7 @@ anybody can still add to a public pull request, and the review reads them, so
 the workflow sets `CLAUDE_CODE_SUBPROCESS_ENV_SCRUB: "1"`: the commands Claude
 runs don't see the Claude token or the runner's secrets, so a prompt hidden in
 a comment cannot send them anywhere. A new push cancels the review still running for the previous
-one. Don't let Renovate update the
-action versions in the generated file, because the next run reverts them.
-Update them in the template instead.
+one.
 
 ## Android signing keys
 
@@ -668,7 +699,11 @@ on the line above, which does not reach the rendered file:
 
 The next playbook run takes a merged update to every repo. Renovate must not
 update the generated files in the repos themselves, because the next run
-would revert them (see *Automated Claude review*).
+would revert them.
+
+The pins in `.github/workflows/shared-*.yml` need no playbook run: a merged
+update applies everywhere at once (see
+[The shared workflow](#the-shared-workflow)).
 
 ## Profile README
 
