@@ -73,6 +73,39 @@ github_profiles:
       ansible_lint: {}
       ruff: {}
 
+  # An Ansible repository with private data in encrypted files. Its settings
+  # are here because Ansible masks the strings of vault.yml in the output.
+  ansible-encrypted-data:
+    lint:
+      editorconfig:
+        extra: |
+          [*.sh]
+          indent_size = 2
+
+          # Recorded output, kept as it came.
+          [tests/fixtures/**]
+          trim_trailing_whitespace = unset
+      pre_commit:
+        check_only: true
+        extra_repos:
+          # Refuses a commit with private files that are not encrypted.
+          - repo: local
+            hooks:
+              - id: private-files-encrypted
+                name: private files are encrypted
+                entry: python3 scripts/check_private.py
+                language: system
+                always_run: true
+                pass_filenames: false
+      yamllint: {ignore: [openspec/, /profiles/]}
+      ansible_lint: {exclude: [tests/fixtures/]}
+      ruff:
+        extend_select: [N, D]
+        ignore: [D203, D205, D212, D413]
+        per_file_ignores:
+          "library/*.py": [E402]
+          "tests/*": [D103]
+
 # --- Repositories -----------------------------------------------------------
 github_repos:
   # Profile README shown on https://github.com/drehtuer. Its badge table is
