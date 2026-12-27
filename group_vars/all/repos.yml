@@ -428,3 +428,9 @@ github_repos:
   GardenWateringSystem:
     profiles: [claude-review, prek, sonar]
     devcontainer: false  # documentation only
+
+  HardwareInventory:
+    profiles: [claude-review, prek]
+    description: Spare hardware that could be used in a project
+    topics: [arduino, hardware, inventory]
+    devcontainer: false  # documentation only
