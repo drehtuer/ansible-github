@@ -33,23 +33,34 @@ from pathlib import Path
 from ansible.parsing.vault import VaultLib, VaultSecret
 
 ROOT = Path(__file__).resolve().parents[1]
-VAULT_PASSWORD = ROOT / "vault/secret"
-VAULT_PASSWORD_ENTRY = "encryption/ansible-vault"
+VAULT_FILE = ROOT / "vault/secret"
+VAULT_ENTRY = "encryption/ansible-vault"
 DATABASE = "ansible-github.kdbx"
 FOLDER = Path.home() / ".keepass-ansible-github"
 
 
-def read_secrets():
-    """Return (vault password, {entry path: decrypted file content})."""
-    if not VAULT_PASSWORD.is_file():
-        raise SystemExit(f"{VAULT_PASSWORD} not found")
-    password = VAULT_PASSWORD.read_bytes().strip()
+class KeePassError(Exception):
+    """keepassxc-cli failed."""
+
+
+def read_vault():
+    """Return the entry paths, and {entry path: content}.
+
+    Apart, so that what is printed, the paths, never comes from where the
+    secrets are kept.
+    """
+    if not VAULT_FILE.is_file():
+        raise SystemExit(f"{VAULT_FILE} not found")
+    password = VAULT_FILE.read_bytes().strip()
     vault = VaultLib([("default", VaultSecret(password))])
-    files = {}
+    names = [VAULT_ENTRY]
+    values = {VAULT_ENTRY: password}
     for path in sorted((ROOT / "group_vars").rglob("*")):
         if path.is_file() and (content := path.read_bytes()).startswith(b"$ANSIBLE_VAULT"):
-            files[path.relative_to(ROOT).as_posix()] = vault.decrypt(content)
-    return password.decode(), files
+            name = path.relative_to(ROOT).as_posix()
+            names.append(name)
+            values[name] = vault.decrypt(content)
+    return names, values
 
 
 class KeePass:
@@ -71,7 +82,7 @@ class KeePass:
         )
         if proc.returncode != 0:
             error = proc.stderr.decode(errors="replace").strip()
-            raise SystemExit(f"keepassxc-cli {command} failed: {error}")
+            raise KeePassError(f"keepassxc-cli {command} failed: {error}")
         return proc.stdout
 
     def create(self):
@@ -87,17 +98,16 @@ class KeePass:
         entries = {line for line in lines if not line.endswith("/")}
         return groups, entries
 
-    def password(self, entry):
-        out = self.run("show", "-s", "-a", "password", self.path, entry)
-        return out.decode().removesuffix("\n")
-
-    def attachment(self, entry):
-        """Return the attachment named like its entry, None if it has none."""
+    def read(self, entry):
+        """Return what an existing entry holds, None if it has no attachment."""
+        if entry == VAULT_ENTRY:
+            out = self.run("show", "-s", "-a", "password", self.path, entry)
+            return out.removesuffix(b"\n")
         try:
             return self.run(
                 "attachment-export", "--stdout", self.path, entry, entry.rsplit("/", 1)[1]
             )
-        except SystemExit:
+        except KeePassError:
             return None
 
     def add_group(self, group, groups):
@@ -109,10 +119,12 @@ class KeePass:
                 self.run("mkdir", "-q", self.path, prefix)
                 groups.add(prefix)
 
-    def store_password(self, entry, exists, value):
-        self.run("edit" if exists else "add", "-q", "-p", self.path, entry, stdin=value)
-
-    def store_attachment(self, entry, exists, data):
+    def store(self, entry, exists, data):
+        """Add or update an entry."""
+        if entry == VAULT_ENTRY:
+            command = "edit" if exists else "add"
+            self.run(command, "-q", "-p", self.path, entry, stdin=data.decode())
+            return
         if not exists:
             self.run("add", "-q", self.path, entry)
         # The plaintext only touches memory-backed /dev/shm, readable by this
@@ -125,28 +137,21 @@ class KeePass:
             )
 
 
-def sync(kp, vault_password, files, apply):
+def sync(kp, names, values, apply):
     """Report, and with apply write, what differs. Return the count."""
     groups, entries = kp.listing()
     changes = 0
-    for entry in [VAULT_PASSWORD_ENTRY, *files]:
-        exists = entry in entries
-        if entry == VAULT_PASSWORD_ENTRY:
-            same = exists and kp.password(entry) == vault_password
-        else:
-            same = exists and kp.attachment(entry) == files[entry]
-        if same:
+    for name in names:
+        exists = name in entries
+        if exists and kp.read(name) == values[name]:
             continue
         changes += 1
-        print(f"  {'update' if exists else 'add'}: {entry}")
+        print(f"  {'update' if exists else 'add'}: {name}")
         if apply:
-            kp.add_group(entry.rsplit("/", 1)[0], groups)
-            if entry == VAULT_PASSWORD_ENTRY:
-                kp.store_password(entry, exists, vault_password)
-            else:
-                kp.store_attachment(entry, exists, files[entry])
+            kp.add_group(name.rsplit("/", 1)[0], groups)
+            kp.store(name, exists, values[name])
 
-    for entry in sorted(entries - {VAULT_PASSWORD_ENTRY, *files}):
+    for entry in sorted(entries.difference(names)):
         if not entry.startswith("Recycle Bin/"):
             print(f"  only in KeePass, left alone: {entry}")
     if changes:
@@ -177,8 +182,8 @@ def main():
     if not args.create and not path.is_file():
         raise SystemExit(f"{path} not found: see README.md, 'KeePass', or use --create")
 
-    vault_password, files = read_secrets()
-    print(f"{path}: {len(files)} vault file(s) and the vault password in the repository")
+    names, values = read_vault()
+    print(f"{path}: {len(names)} secret(s) in the repository")
     master = getpass.getpass(f"Master password for {DATABASE}: ")
     kp = KeePass(path, master)
     if args.create:
@@ -186,9 +191,12 @@ def main():
             raise SystemExit("The passwords are empty or differ, nothing created")
         kp.create()
     apply = args.apply or args.create
-    changes = sync(kp, vault_password, files, apply)
+    changes = sync(kp, names, values, apply)
     return 1 if changes and not apply else 0
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    try:
+        sys.exit(main())
+    except KeePassError as error:
+        sys.exit(str(error))
