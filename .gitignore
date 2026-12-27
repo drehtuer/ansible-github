@@ -3,6 +3,8 @@
 /vault/*
 !/vault/.gitkeep
 __pycache__/
+# The KeePass database is kept outside the repository.
+*.kdbx
 
 # uv
 /.venv/

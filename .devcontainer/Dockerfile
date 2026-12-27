@@ -1,0 +1,21 @@
+# syntax=docker/dockerfile:1
+#
+# The devcontainer: the shared `ansible` build container
+# (https://github.com/drehtuer/BuildContainers) plus keepassxc-cli, which
+# reads and writes the KeePass database with this repository's secrets
+# (scripts/keepass_sync.py). It brings uv, gh, git and prek; ansible-core and
+# its Python come from uv.lock and .python-version. Renovate updates the
+# digest.
+FROM ghcr.io/drehtuer/ansible:latest@sha256:263461f69ec6093c3ed00c65b98a96de52746b7cc4fe73a0b54fefe102d4a278
+
+USER root
+ARG DEBIAN_FRONTEND=noninteractive
+
+# -minimal: without browser integration and network features; the CLI is the
+# same. Not pinned: a rebuild picks up Ubuntu's security updates.
+# hadolint ignore=DL3008
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends keepassxc-minimal \
+ && rm -rf /var/lib/apt/lists/*
+
+USER builder
