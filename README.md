@@ -21,6 +21,7 @@ differences.
 | `roles/github_profile_readme/` | Writes the repository table (badges for latest release, open issues, PRs, build status) into the profile README (`<owner>/<owner>`). |
 | `filter_plugins/github.py` | Merging and validating settings, comparing them with GitHub. |
 | `github.yml` | The playbook. |
+| `scripts/keepass_sync.py` | Keeps a copy of every secret in [KeePass](#keepass). |
 | `pyproject.toml`, `uv.lock` | The toolchain (ansible-core), installed with `uv sync`. |
 
 ## Usage
@@ -47,23 +48,60 @@ the standard is listed with each difference (`setting: current -> desired`).
 separated, the name before the colon in the report, such as `claude-review`
 or `prek`): everything else is neither changed nor reported, so one workflow
 can be rolled out on its own.
-The vault password is read from `vault/secret` (gitignored; keep a copy in
-your password manager — without it, `vault.yml` can't be decrypted).
+The vault password is read from `vault/secret` (gitignored). Without it
+the vault files can't be decrypted; a copy is in [KeePass](#keepass).
 
 ### Devcontainer
 
 `.devcontainer/devcontainer.json` has everything the playbook needs, in the
 shared `ansible` image from
-[BuildContainers](https://github.com/drehtuer/BuildContainers). Open the folder
-in it with VS Code (*Reopen in Container*) or with the
+[BuildContainers](https://github.com/drehtuer/BuildContainers) plus
+`keepassxc-cli`. Open the folder in it with VS Code (*Reopen in Container*) or with the
 [devcontainer CLI](https://github.com/devcontainers/cli); `uv sync` has already
 run then, and `ansible-playbook` is on the `PATH`.
 
 From the host it uses `~/.gitconfig`, `~/.ssh` and the `gh` login in
 `~/.config/gh` (all read-only; all three must exist), and `GITHUB_TOKEN` if it
 is set. The vault password is `vault/secret` in the repo folder, as on the
-host. The container has its own virtual environment, so the host's `.venv` is
-left alone.
+host. The [KeePass](#keepass) folder is mounted read-write. The container has
+its own virtual environment, so the host's `.venv` is left alone.
+
+### KeePass
+
+The vault password and the decrypted content of every vault file are also in a
+KeePass database outside the repository, `ansible-github.kdbx`. The vault files
+stay the source: Ansible never reads KeePass, and the copy only goes one way.
+
+`~/.keepass-ansible-github` on the host is a link to the folder with the
+database, best a synced one of its own. `.devcontainer/keepass-dir.sh` makes
+the link before the container starts, from `KEEPASS_GITHUB_DIR`. Setting that
+once is enough:
+
+```sh
+KEEPASS_GITHUB_DIR=<folder> devcontainer up --workspace-folder .
+```
+
+Without it the folder is empty, and everything but the sync works. In the
+devcontainer:
+
+```sh
+python scripts/keepass_sync.py --create  # once: create the database and fill it
+python scripts/keepass_sync.py           # list what is missing or differs
+python scripts/keepass_sync.py --apply   # write it
+```
+
+It asks for the database's master password. **Run it with `--apply` after every
+change to a vault file or the vault password**, with KeePass closed on all
+devices, or one of them may save its old copy over the new one. Entries are
+never deleted, and only their paths are printed.
+
+| In the repository | In KeePass |
+| --- | --- |
+| `vault/secret` | password of the entry `encryption/ansible-vault` |
+| `group_vars/all/vault_android.yml` (and every other vault file) | attachment of the entry `group_vars/all/vault_android.yml` |
+
+A keystore in `vault_android.yml` is base64: `base64 -d` turns the value of
+`keystore_base64` back into the `.p12` file.
 
 ## Creating a new repository
 
@@ -223,6 +261,7 @@ never returns secret values, so an existing secret can't be compared. To renew:
 ```sh
 claude setup-token                                   # prints a new token
 ansible-vault edit group_vars/all/vault_claude.yml  # replace the token
+python scripts/keepass_sync.py --apply              # in the devcontainer
 ansible-playbook github.yml --tags repos -e github_rotate_secrets=true
 ```
 
@@ -350,7 +389,7 @@ SHA-256 of the certificates, as `apksigner verify --print-certs` prints them:
 - debug: `a702fff1c8c92185be6f5f69ea0429d13d434be9f1fd6ac22d06691821feefea`
 
 A secret is set when it is missing. GitHub never returns its value, so after
-changing the vault file write them again:
+changing the vault file [update KeePass](#keepass) and write them again:
 
 ```sh
 ansible-playbook github.yml --tags repos -e github_only_files=android-signing -e github_rotate_secrets=true
@@ -359,9 +398,9 @@ ansible-playbook github.yml --tags repos -e github_only_files=android-signing -e
 The playbook only sets the secrets. Using them is up to each app's build.
 
 **Don't lose or replace the release key.** Android only installs an update
-signed with the key of the installed version. The vault file and the vault
-password are its only copies. The encrypted file is public, so the password
-has to stay long and random; should it leak, a new password doesn't help,
+signed with the key of the installed version. The vault file (with the
+vault password) and [KeePass](#keepass) have its only copies. The encrypted
+file is public, so the password has to stay long and random; should it leak, a new password doesn't help,
 because the old file stays in the git history. Everyone who can push to one
 of the apps can read the key that signs all of them.
 

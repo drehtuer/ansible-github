@@ -1,13 +1,15 @@
 // https://containers.dev/ -- see README.md, "Devcontainer".
 //
 // The shared `ansible` build container
-// (https://github.com/drehtuer/BuildContainers). It brings uv, gh, git and
-// prek; ansible-core and its Python come from uv.lock and .python-version.
-// Renovate updates the digest.
+// (https://github.com/drehtuer/BuildContainers) plus keepassxc-cli, see
+// Dockerfile.
 {
   "name": "ansible-github",
-  "image": "ghcr.io/drehtuer/ansible:latest@sha256:263461f69ec6093c3ed00c65b98a96de52746b7cc4fe73a0b54fefe102d4a278",
+  "build": {"dockerfile": "Dockerfile"},
   "remoteUser": "builder",
+  // On the host, before the container starts: prepares the KeePass folder
+  // mounted below.
+  "initializeCommand": "bash ${localWorkspaceFolder}/.devcontainer/keepass-dir.sh",
   "workspaceMount": "source=${localWorkspaceFolder},target=${localWorkspaceFolder},type=bind",
   "workspaceFolder": "${localWorkspaceFolder}",
   "mounts": [
@@ -17,6 +19,11 @@
     // The GitHub login (`gh auth login` on the host). The playbook takes its
     // token from here unless GITHUB_TOKEN is set.
     "source=${localEnv:HOME}/.config/gh,target=/home/builder/.config/gh,type=bind,readonly",
+    // The folder with ansible-github.kdbx. The host side is a link made by
+    // keepass-dir.sh, so no machine-specific path is named here. A folder,
+    // not the file: KeePass saves by replacing the file, which a bind of the
+    // file alone would not see.
+    "source=${localEnv:HOME}/.keepass-ansible-github,target=/home/builder/.keepass-ansible-github,type=bind",
     // uv's package cache, shared by every repository on the build
     // containers.
     "source=uv-cache,target=/home/builder/.cache/uv,type=volume"
