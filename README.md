@@ -18,7 +18,7 @@ differences.
 | `.github/workflows/shared-*.yml` | Workflows the other repositories call at `@main`, so far the [Claude review](#automated-claude-review). |
 | `roles/github_repo/templates/` | Files the playbook keeps in repos (the Claude review, prek, betterleaks, docs-check, sonar and dependency-review workflows) and, in `lint/`, the [linter configuration](#linter-configuration). |
 | `roles/github_repo/files/skills/` | The [OpenSpec skills](#openspec-skills) and the [lock-resource skill](#lock-resource-skill) the playbook keeps in repos. |
-| `roles/github_profile_readme/` | Writes the repository table (badges for latest release, open issues, PRs, build status) into the profile README (`<owner>/<owner>`). |
+| `roles/github_profile_readme/` | Writes the repository table (badges for latest release, open issues, PRs and their check status, build status) into the profile README (`<owner>/<owner>`). |
 | `filter_plugins/github.py` | Merging and validating settings, comparing them with GitHub. |
 | `github.yml` | The playbook. |
 | `scripts/keepass_sync.py` | Keeps a copy of every secret in [KeePass](#keepass). |
@@ -752,6 +752,12 @@ order in `repos.yml`), with [shields.io](https://shields.io) badges for
 the latest release, open issues, open pull requests and the build status (check runs on the default
 branch; `–` for repos without workflows). The badges update live; the playbook
 only needs to run when repos are added, removed or renamed.
+
+Next to the number of open pull requests, three badges count those whose checks
+`failed`, are `running` or `passed`; each links to the matching list. They use
+GitHub's search (`status:failure`, `pending`, `success`), and `pending` also
+matches pull requests without any checks. `passed` leaves out drafts, so it
+shows what may be ready to merge; merge conflicts can't be filtered.
 
 Only the block between the `BEGIN repositories` / `END repositories` comments
 is rewritten; the rest of the README is free text. Set `profile_readme: false`
