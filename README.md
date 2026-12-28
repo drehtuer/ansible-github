@@ -749,15 +749,18 @@ update applies everywhere at once (see
 `roles/github_profile_readme` lists every public repo from `repos.yml` in the
 README of the profile repo, sorted by name (case-insensitive, independent of the
 order in `repos.yml`), with [shields.io](https://shields.io) badges for
-the latest release, open issues, open pull requests and the build status (check runs on the default
+the latest release, open issues, open pull requests by check status and the build status (check runs on the default
 branch; `–` for repos without workflows). The badges update live; the playbook
 only needs to run when repos are added, removed or renamed.
 
-Next to the number of open pull requests, three badges count those whose checks
-`failed`, are `running` or `passed`; each links to the matching list. They use
-GitHub's search (`status:failure`, `pending`, `success`), and `pending` also
-matches pull requests without any checks. `passed` leaves out drafts, so it
-shows what may be ready to merge; merge conflicts can't be filtered.
+Two badges count the open pull requests whose checks `failed` or `passed`; each
+links to the matching list. They use GitHub's search (`status:failure`,
+`status:success`). `passed` leaves out drafts, so it shows what may be ready to
+merge; merge conflicts can't be filtered.
+
+There is no badge for running checks: GitHub's search index can miss the end of
+the last check and then keeps the pull request as `pending` until something else
+changes on it. Such a pull request is in neither count.
 
 Only the block between the `BEGIN repositories` / `END repositories` comments
 is rewritten; the rest of the README is free text. Set `profile_readme: false`
