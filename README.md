@@ -753,14 +753,16 @@ the latest release, open issues, open pull requests by check status and the buil
 branch; `–` for repos without workflows). The badges update live; the playbook
 only needs to run when repos are added, removed or renamed.
 
-Two badges count the open pull requests whose checks `failed` or `passed`; each
-links to the matching list. They use GitHub's search (`status:failure`,
-`status:success`). `passed` leaves out drafts, so it shows what may be ready to
-merge; merge conflicts can't be filtered.
+Three badges count the open pull requests that are `ready` to merge,
+`in progress` or `failed`. Drafts are left out. `failed` includes merge
+conflicts; `in progress` includes pull requests that wait for a review or have
+no checks. Each badge links to all open pull requests without drafts.
 
-There is no badge for running checks: GitHub's search index can miss the end of
-the last check and then keeps the pull request as `pending` until something else
-changes on it. Such a pull request is in neither count.
+The numbers come from `pr-status.json` on the branch `pr-status` of the profile
+repo, which its own workflow `pr-status.yml` updates every 15 minutes. GitHub's
+search (`status:failure`, `status:success`) is not used: its index can miss the
+end of the last check and then keeps the pull request as `pending` until
+something else changes on it.
 
 Only the block between the `BEGIN repositories` / `END repositories` comments
 is rewritten; the rest of the README is free text. Set `profile_readme: false`
