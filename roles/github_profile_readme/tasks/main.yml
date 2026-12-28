@@ -1,6 +1,6 @@
 # Lists every public, managed repository in the profile README with
 # shields.io badges for the latest release, open issues, open pull requests
-# (total, and by check status: failed, running, passed) and build status
+# (by check status: failed, passed) and build status
 # (check runs on the default branch). Private repos are
 # never read, so their names can't end up in the README. Rows are sorted by
 # name, case-insensitively, whatever the order in repos.yml.
