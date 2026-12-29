@@ -73,6 +73,30 @@ github_profiles:
       ansible_lint: {}
       ruff: {}
 
+  # A copy that Forgejo pushes to GitHub (README, "Mirrors"). Nothing is
+  # merged there, and no file is written: the next push would remove it.
+  mirror:
+    has_issues: false
+    has_pull_requests: false
+    pull_request_creation_policy: null
+    has_actions: false
+    fork_pr_approval: null
+    code_scanning_default_setup: false  # runs in Actions
+    dependabot_security_updates: false  # opens pull requests
+    pages: {build_type: legacy, source_branch: gh-pages}
+    # The push replaces the branches, and removes tags.
+    branch_protection: {enabled: false}
+    tag_protection: {enabled: false}
+    # Every file the standard manages.
+    seed_files: false
+    lint:
+      editorconfig: null
+    betterleaks: null
+    docs_check: null
+    openspec_skills: null
+    lock_resource_skill: null
+    dependency_review: null
+
   # An Ansible repository with private data in encrypted files. Its settings
   # are here because Ansible masks the strings of vault.yml in the output.
   ansible-encrypted-data:
@@ -232,57 +256,13 @@ github_repos:
     topics: [devcontainer, docker, android, ci, ai-coding]
     pages: false
 
+  # Home: Forgejo (git.drehtuer.net). Its settings for the files the standard
+  # manages are gone from here: those files are changed in the repository.
   ansible-drehtuer:
-    profiles: [homepage, claude-review, ansible]
-    branch_protection:
-      # Jobs of its lint.yml: opengrep over the whole repository, and the
-      # findings and vulnerable dependencies a pull request adds.
-      required_status_checks: [Security, Security review]
-    lint:
-      editorconfig:
-        extra: |
-          # Scripts, templates and service configuration use two spaces here.
-          [*.{sh,j2,conf,cf,inc,sieve}]
-          indent_size = 2
-
-          [*.sh]
-          max_line_length = 80
-
-          # Encrypted or generated: kept byte for byte.
-          [*.aes256]
-          indent_size = unset
-          insert_final_newline = unset
-          trim_trailing_whitespace = unset
-
-          [roles/sshd/{files/moduli,keys/**}]
-          indent_size = unset
-          insert_final_newline = unset
-          trim_trailing_whitespace = unset
-      pre_commit:
-        check_only: true
-        workflows: false        # `invoke lint` runs actionlint and zizmor
-        hook_excludes:
-          # The template task sets the deployed mode.
-          check-shebang-scripts-are-executable: \.j2$
-      yamllint:
-        indent: 2
-        # Gitignored: run logs, secrets, unencrypted keys, the rendered site
-        # and the test VMs.
-        ignore: [log/, vault/, public/, roles/sshd/keys/, roles/nsd/keys/, roles/wireguard/keys/, kvm/]
-      ansible_lint:
-        offline: true
-        exclude: [.devcontainer/devcontainer.json, log/, antora-playbook.yml, public/, vault/]
-      ruff:
-        target_version: py312   # modules run on the servers' Python
-        extend_select: [N, D, S, C90]
-        ignore: [D200, D203, D205, D212]
-        exclude: [.adoc, .devcontainer, .vscode, doc]
-    # prek, the secret scan and the docs checks run from `invoke lint` (its
-    # CLAUDE.adoc rules out CI-only commands), so there must be no separate
-    # workflows for them.
-    prek: false
-    betterleaks: false
-    docs_check: false
+    profiles: [homepage, mirror]
+    # gh-pages arrives with the first push of the mirror. Remove this line
+    # and run again once it is there.
+    pages: null
     description: Ansible configuration for the domains drehtuer.de and drehtuer.net
     topics: [ansible, server, setup, ai-coding]
 

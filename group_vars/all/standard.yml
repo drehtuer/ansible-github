@@ -27,6 +27,9 @@ github_repo_standard:
   has_projects: false
   has_discussions: false
   has_sponsorships: false
+  # GitHub Actions. A Pages site built from a branch works without them.
+  #   true | false | null (not managed)
+  has_actions: true
 
   # Pull request merging
   allow_merge_commit: true
@@ -70,7 +73,8 @@ github_repo_standard:
   # GitHub Pages, built by GitHub Actions. Public repos only; ignored for
   # private ones.
   #   {}    = Actions-based site
-  #   {build_type: legacy, source_branch: main, source_path: /, cname: ...} = branch-based
+  #   {build_type: legacy, source_branch: main, source_path: /, cname: ...} = branch-based;
+  #     the branch has to exist
   #   {deploy_tags: ["v*"]} = Actions-based site that tag runs (releases) may
   #     deploy too; null (default) leaves the github-pages environment alone
   #   false = make sure there is no Pages site

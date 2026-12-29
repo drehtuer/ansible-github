@@ -301,6 +301,8 @@ def github_settings(repo, name, standard, profiles):
             )
     elif merged["dependency_review"] not in (None, False):
         raise AnsibleFilterError(name + ": dependency_review must be null, false or a dict")
+    if merged["has_actions"] not in (None, True, False):
+        raise AnsibleFilterError(name + ": has_actions must be null, true or false")
     if merged["devcontainer"] not in (True, False):
         raise AnsibleFilterError(name + ": devcontainer must be true or false")
     if merged["code_scanning_default_setup"] not in (None, True, False):

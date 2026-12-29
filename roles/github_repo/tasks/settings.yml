@@ -163,6 +163,20 @@
         write_url: "{{ _url }}/pages"
         write_body: "{{ _pages_diff.body }}"
 
+    # Changing the source publishes nothing by itself. Without this, the old
+    # site stays until the next push to the branch.
+    - name: "{{ repo_name }} | Build Pages from the branch"
+      ansible.builtin.include_tasks: write.yml
+      when:
+        - _pages.status == 200
+        - _s.pages is mapping and _s.pages.build_type == 'legacy'
+        - _s | github_pages_diff(_pages.json) is not none
+      vars:
+        write_what: pages
+        write_changes: ["build {{ _s.pages.source_branch }}"]
+        write_method: POST
+        write_url: "{{ _url }}/pages/builds"
+
     # Tags allowed to deploy the site (pages.deploy_tags), e.g. releases.
     # GitHub creates the github-pages environment with the default branch
     # as the only allowed source; tag runs are rejected without a policy.
@@ -535,3 +549,26 @@
     write_method: PATCH
     write_url: "{{ _url }}/code-scanning/default-setup"
     write_body: {state: "{{ _want }}"}
+
+# --- Actions ----------------------------------------------------------------
+# Last, because CodeQL default setup runs in Actions and is changed above.
+- name: "{{ repo_name }} | Actions"
+  when: _s.has_actions is not none
+  block:
+    - name: "{{ repo_name }} | Read Actions permissions"
+      ansible.builtin.uri:
+        url: "{{ _url }}/actions/permissions"
+        headers: "{{ github_headers }}"
+      register: _actions
+      check_mode: false
+
+    - name: "{{ repo_name }} | Update Actions permissions"
+      ansible.builtin.include_tasks: write.yml
+      when: _actions.json.enabled != _s.has_actions
+      vars:
+        write_what: has_actions
+        write_changes: ["{{ _actions.json.enabled }} -> {{ _s.has_actions }}"]
+        write_method: PUT
+        write_url: "{{ _url }}/actions/permissions"
+        # GitHub forgets which actions were allowed while they are off.
+        write_body: "{{ {'enabled': true, 'allowed_actions': 'all'} if _s.has_actions else {'enabled': false} }}"
