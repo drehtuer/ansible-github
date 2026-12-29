@@ -149,7 +149,7 @@ changed afterwards: the repository owns its content.
 | Area | Default |
 | --- | --- |
 | Visibility | public |
-| Features | issues and pull requests on; wiki, projects, discussions, sponsorships off |
+| Features | issues, pull requests and Actions on; wiki, projects, discussions, sponsorships off |
 | Who may open PRs | collaborators only; workflows from forks need approval (public) ([why](#who-may-open-pull-requests)) |
 | Merging | merge commit + rebase allowed, squash off; auto-merge on; always suggest updating PR branches; delete head branch on merge |
 | Commit messages | PR title + PR body |
@@ -217,7 +217,7 @@ GitHub Pages: every public repo gets an Actions-based site (`pages: {}`). A site
 stays empty until the repo has a workflow that deploys it
 (`actions/upload-pages-artifact` + `actions/deploy-pages`). Per repo:
 `pages: {build_type: legacy, source_branch: main, source_path: /}` for a
-branch-based site, `pages: false` to remove it, `pages: null` to leave it
+branch-based site (the branch has to exist; it works without Actions), `pages: false` to remove it, `pages: null` to leave it
 unmanaged. Private repos are never given a site.
 
 A site deployed by a workflow that runs for a tag (e.g. on release) needs
@@ -226,6 +226,34 @@ to the `github-pages` environment, and rejects runs for tags. The listed
 patterns are added as tag policies to that environment (and tag policies not
 listed are removed); its branch policies are left alone. Default `null`: the
 environment isn't touched.
+
+## Mirrors
+
+The profile `mirror` is for a repository whose home is Forgejo, which pushes a
+copy to GitHub. It switches off issues, pull requests, Actions, CodeQL and
+Dependabot's security updates, removes both rulesets, and sets Pages to the
+branch `gh-pages`. The playbook writes no file into such a repository, because
+the next push would remove it.
+
+To turn a repository into a mirror:
+
+1. Merge or close its open pull requests, and remove its settings that manage
+   files from its entry, above all `lint` and profiles that set it.
+2. Add the profile, with `pages: null` for now. `gh-pages` only arrives with
+   the first push, and until then the site stays as it is:
+
+   ```yaml
+   my-repo:
+     profiles: [homepage, mirror]
+     pages: null
+   ```
+
+3. Run the playbook for it (`-e github_only=my-repo`), `--check` first.
+4. Set up the mirror in ansible-forgejo, which makes the first push.
+5. Remove `pages: null` and run the playbook again.
+
+By hand: remove the Renovate app from the repository, and delete the Actions
+secrets it no longer needs.
 
 ## Automated Claude review
 
@@ -544,8 +572,8 @@ template):
 and the shell in `run:` blocks, and [zizmor](https://docs.zizmor.sh) for
 security: unpinned actions, template injection, credentials left in `.git`,
 cache poisoning. The templates here pass both, so the managed workflows
-never fail them. ansible-drehtuer and ansible-workstation run the same two
-tools from `invoke lint`.
+never fail them. ansible-workstation runs the same two tools from
+`invoke lint`.
 
 ```yaml
 github_repos:
@@ -559,9 +587,9 @@ another workflow already runs. The workflow file is written like the Claude revi
 a direct commit to an unprotected default branch, otherwise a pull request
 from `ansible-github/prek`.
 
-`prek: false` removes the workflow. ansible-drehtuer and ansible-workstation
-use it: they run prek from `invoke lint`, which their CI already calls, and
-their rules allow no CI-only command.
+`prek: false` removes the workflow. ansible-workstation uses it: it runs prek
+from `invoke lint`, which its CI already calls, and its rules allow no CI-only
+command.
 
 ## Secret scanning with betterleaks
 
@@ -591,8 +619,8 @@ have the same binary: `betterleaks git . --revision origin/main..HEAD
 --redact`. Don't add `-v`: since v2 it validates the findings with their
 providers instead of printing more.
 
-`betterleaks: false` removes the workflow. ansible-drehtuer and
-ansible-workstation use it, for the same reason as `prek: false`.
+`betterleaks: false` removes the workflow. ansible-workstation uses it, for the
+same reason as `prek: false`.
 
 ## Documentation checks
 
@@ -622,8 +650,8 @@ github_repos:
       asciidoc: [":(glob)*.adoc", "docs/*.adoc"]
 ```
 
-`docs_check: false` removes the workflow. ansible-drehtuer and
-ansible-workstation use it, for the same reason as `prek: false`.
+`docs_check: false` removes the workflow. ansible-workstation uses it, for the
+same reason as `prek: false`.
 
 ## OpenSpec skills
 
@@ -707,8 +735,7 @@ read coverage. There are two ways to run the scan:
   pushes to the default branch. Coverage is excluded, since all new code would
   count as uncovered.
 - **The repo's own CI**, for repos whose build measures coverage (the Android
-  apps) or that need more settings (AutomaticRecordDigitalizer,
-  ansible-drehtuer). Their `sonar` stays `null`.
+  apps) or that need more settings (AutomaticRecordDigitalizer). Their `sonar` stays `null`.
 
 ```yaml
 github_repos:

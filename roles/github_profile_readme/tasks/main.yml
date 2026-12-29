@@ -7,7 +7,7 @@
 
 - name: Resolve public repositories
   ansible.builtin.set_fact:
-    _readme_candidates: "{{ (_readme_candidates | default([])) + [{'name': repo_name, 'description': _readme_s.description, 'default_branch': _readme_s.default_branch}] }}"
+    _readme_candidates: "{{ (_readme_candidates | default([])) + [{'name': repo_name, 'description': _readme_s.description, 'default_branch': _readme_s.default_branch, 'has_issues': _readme_s.has_issues, 'has_pull_requests': _readme_s.has_pull_requests}] }}"
   loop: "{{ github_repos | dict2items }}"
   loop_control:
     label: "{{ repo_name }}"
