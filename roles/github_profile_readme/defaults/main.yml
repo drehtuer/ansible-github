@@ -2,6 +2,10 @@
 github_profile_repo: "{{ github_owner }}"
 github_profile_readme_branch: main
 
+# Branch of the profile repo with pr-status.json, the pull request counts that
+# the badges show. The profile repo's own workflow pr-status.yml writes it.
+github_profile_status_branch: pr-status
+
 # Heading placed above the generated block when it is first added. After that,
 # only the block between the BEGIN/END markers is rewritten; everything else
 # in the README is yours.
